@@ -63,6 +63,7 @@ describe('Mi saldo y remuneración docente', () => {
     const llamadas = api(saldo());
     await montar();
     expect(pantalla.contenedor.textContent).toContain('Mi saldo');
+    expect(pantalla.contenedor.querySelector('h2')?.textContent).toBe('Saldo de Ana');
     expect(pantalla.contenedor.textContent).toContain('$1.500');
     expect(pantalla.contenedor.textContent).toContain('$1.000');
     expect(pantalla.contenedor.textContent).toContain('Pregunta 22');

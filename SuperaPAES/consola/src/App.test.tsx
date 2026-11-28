@@ -5,7 +5,7 @@ import { App } from './App';
 import { abrirSesion } from './estado/almacen-sesion';
 import { SESION_DESARROLLO } from './estado/contexto-sesion';
 import { FormularioIngreso } from './paginas/ingreso/PaginaIngreso';
-import { instalarAlmacen, sesionDePrueba } from './pruebas/sesion';
+import { instalarAlmacen, sesionDePrueba, tokenConsola } from './pruebas/sesion';
 import { INICIO_POR_ROL, redireccionDeRuta, SECCIONES, seccionesDelRol } from './rutas/secciones';
 import type { RolCuentaInterna, UsuarioInterno } from './tipos';
 
@@ -199,12 +199,19 @@ describe('sesión iniciada en la consola (HU-03 esc. 1)', () => {
     'después de ingresar como %s, el menú muestra el nombre de la cuenta y no solo el rol',
     (rol, inicio, nombre, iniciales) => {
       instalarAlmacen();
-      abrirSesion({ ...sesionDePrueba(rol), usuario: { id: 'u-1', nombre } });
+      abrirSesion({
+        tokenAcceso: tokenConsola(rol, '21'),
+        tokenRenovacion: 'renovacion',
+        usuario: { id: 21, nombre },
+      });
 
       const html = renderizar(inicio, null);
 
       expect(html).toContain(`<p class="menu__nombre">${nombre}</p>`);
       expect(html).toContain(`aria-hidden="true">${iniciales}</span>`);
+      expect(html).toContain('aria-label="Perfil de la sesión"');
+      expect(html).toContain(`<p class="barra__nombre" title="${nombre}">${nombre}</p>`);
+      expect(html).toContain(`Perfil: ${rol === 'docente' ? 'Docente' : 'Administrador'}`);
     },
   );
 

@@ -130,7 +130,7 @@ export function ConsultaSaldo({ docenteId = null }: { docenteId?: number | null 
       <SegunCarga carga={estado.carga} cargando="Cargando saldo...">
         {(saldo) => (
           <>
-            {docenteId !== null && <h2>Saldo de {saldo.docente.nombre}</h2>}
+            <h2>Saldo de {saldo.docente.nombre}</h2>
             <ResumenSaldo saldo={saldo} />
             <DetalleSaldo saldo={saldo} cambiarPagina={estado.irAPagina} />
           </>

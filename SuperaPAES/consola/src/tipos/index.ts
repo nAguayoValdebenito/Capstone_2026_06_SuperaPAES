@@ -26,7 +26,7 @@ export interface SesionIniciada {
   tokenAcceso: string;
   tokenRenovacion: string;
   /** El ingreso trae la cuenta; la renovación no. */
-  usuario?: { id: string; nombre: string };
+  usuario?: { id: number; nombre: string };
 }
 
 export interface Credenciales {

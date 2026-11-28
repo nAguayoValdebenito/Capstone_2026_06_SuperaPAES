@@ -9,6 +9,7 @@ import {
 import {
   abrirSesion,
   borrarSesion,
+  completarNombreGuardado,
   leerSesionGuardada,
   usuarioDelToken,
   usuarioGuardado,
@@ -55,28 +56,37 @@ describe('sesión guardada', () => {
   it('guarda el nombre que entrega el ingreso, sin el resto de la cuenta', () => {
     const datos = instalarAlmacen();
     const sesion = {
-      ...sesionDePrueba('docente'),
-      usuario: { id: 'u-1', nombre: 'Diego Docente', correo: 'd@ejemplo.cl' },
+      tokenAcceso: tokenConsola('docente', '21'),
+      tokenRenovacion: 'renovacion',
+      usuario: { id: 21, nombre: 'Diego Docente', correo: 'd@ejemplo.cl' },
     };
 
-    expect(abrirSesion(sesion)).toEqual({ id: 'u-1', rol: 'docente', nombre: 'Diego Docente' });
-    expect(usuarioGuardado()).toEqual({ id: 'u-1', rol: 'docente', nombre: 'Diego Docente' });
+    expect(abrirSesion(sesion)).toEqual({ id: '21', rol: 'docente', nombre: 'Diego Docente' });
+    expect(usuarioGuardado()).toEqual({ id: '21', rol: 'docente', nombre: 'Diego Docente' });
     expect([...datos.values()].join()).not.toContain('d@ejemplo.cl');
   });
 
   it('la renovación, que no trae la cuenta, conserva el nombre de la misma cuenta', () => {
     instalarAlmacen();
-    abrirSesion({ ...sesionDePrueba('admin'), usuario: { id: 'u-1', nombre: 'Ana Admin' } });
+    abrirSesion({
+      tokenAcceso: tokenConsola('admin', '21'),
+      tokenRenovacion: 'renovacion',
+      usuario: { id: 21, nombre: 'Ana Admin' },
+    });
 
-    const renovada = { tokenAcceso: tokenConsola('admin'), tokenRenovacion: 'otra' };
+    const renovada = { tokenAcceso: tokenConsola('admin', '21'), tokenRenovacion: 'otra' };
 
-    expect(abrirSesion(renovada)).toEqual({ id: 'u-1', rol: 'admin', nombre: 'Ana Admin' });
+    expect(abrirSesion(renovada)).toEqual({ id: '21', rol: 'admin', nombre: 'Ana Admin' });
     expect(usuarioGuardado()?.nombre).toBe('Ana Admin');
   });
 
   it('no pasa el nombre de una cuenta a otra', () => {
     instalarAlmacen();
-    abrirSesion({ ...sesionDePrueba('admin'), usuario: { id: 'u-1', nombre: 'Ana Admin' } });
+    abrirSesion({
+      tokenAcceso: tokenConsola('admin', '21'),
+      tokenRenovacion: 'renovacion',
+      usuario: { id: 21, nombre: 'Ana Admin' },
+    });
 
     const otra = { tokenAcceso: tokenConsola('docente', 'd-7'), tokenRenovacion: 'r' };
 
@@ -98,6 +108,29 @@ describe('sesión guardada', () => {
 
     expect(datos.size).toBe(0);
     expect(usuarioGuardado()).toBeNull();
+  });
+
+  it('recupera el nombre de una sesión sin nombre y lo conserva al volver a leerla', () => {
+    instalarAlmacen();
+    abrirSesion({ tokenAcceso: tokenConsola('docente', '21'), tokenRenovacion: 'r' });
+
+    expect(completarNombreGuardado({ id: 21, nombre: 'Diego Docente' })).toEqual({
+      id: '21',
+      rol: 'docente',
+      nombre: 'Diego Docente',
+    });
+    expect(usuarioGuardado()?.nombre).toBe('Diego Docente');
+  });
+
+  it('descarta nombres de otra cuenta o recibidos después de cerrar la sesión', () => {
+    instalarAlmacen();
+    abrirSesion({ tokenAcceso: tokenConsola('docente', '21'), tokenRenovacion: 'r' });
+    expect(completarNombreGuardado({ id: 22, nombre: 'Otra cuenta' })).toBeNull();
+    expect(usuarioGuardado()?.nombre).toBeUndefined();
+
+    borrarSesion();
+    expect(completarNombreGuardado({ id: 21, nombre: 'Diego Docente' })).toBeNull();
+    expect(leerSesionGuardada()).toBeNull();
   });
 
   it('una sesión guardada ya vencida no cuenta', () => {
