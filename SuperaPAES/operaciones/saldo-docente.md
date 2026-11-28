@@ -6,6 +6,18 @@ Cada docente puede tener hasta 20 asignaciones pendientes y completar hasta 50 r
 
 El administrador registra nuevas tarifas, entre $1 y $700, con vigencia actual o futura. Cada entrega conserva el monto que le correspondía al completarse. El saldo se obtiene de los registros históricos; no representa transferencias realizadas. Las revisiones anteriores a la activación no reciben abonos retroactivos. Retirar o anular una pregunta no elimina lo ya ganado. Una nueva ronda de una pregunta corregida genera una nueva revisión pagable.
 
+## Identificación de la cuenta
+
+Se precisa la presentación de la sesión de HU-03 y de Mi saldo de HU-69. La barra superior muestra el nombre de la cuenta y su perfil, Docente o Administrador, también cuando el menú lateral está cerrado en el teléfono. El nombre corresponde al usuario que inició sesión y se conserva al renovar su sesión. Mi saldo identifica al docente con el nombre que devuelve la consulta de su propio saldo. La consulta administrativa mantiene el nombre del docente seleccionado.
+
+Esta presentación utiliza los datos de identidad ya entregados por la API y no requiere una migración adicional.
+
+La identidad del ingreso usa el identificador numérico del contrato HTTP y lo compara con el identificador textual del token normalizando su representación. Si una sesión guardada no contiene el nombre, la consola lo recupera mediante la consulta autenticada de la cuenta actual. La respuesta solo se incorpora si corresponde a la misma cuenta y la sesión continúa abierta.
+
+La corrección del nombre se verificó con 558 pruebas aprobadas en las 81 suites de la consola. Las pruebas incluyen identificadores numéricos, recuperación del nombre, renovación, respuesta de otra cuenta y cierre de sesión mientras la consulta está pendiente. La compilación, la revisión estática de los archivos afectados y el formato fueron aprobados. En el navegador se comprobó el ingreso nuevo y la recuperación de una sesión anterior con respuestas de prueba que respetan el contrato numérico de la API.
+
+Verificación de esta presentación: 58 pruebas de sesión, navegación y saldo aprobadas; compilación, revisión estática y formato aprobados. La inspección visual con respuestas de prueba cubrió anchos de 320, 390, 768, 1024 y 1440 píxeles, sin desbordamiento horizontal. Para comprobarlo con una cuenta real, iniciar sesión como docente, revisar su nombre y perfil en la barra superior y abrir Mi saldo para comprobar el nombre del titular.
+
 ## Migración para Neon
 
 Aplicar `api/db/migraciones/016_saldo_docente.sql` con el migrador del proyecto. No se modificaron las migraciones anteriores y no se aplicó esta migración en Neon durante el desarrollo.
@@ -127,10 +139,18 @@ La lista siguiente incluye la documentación oficial, la migración, el código 
 - SuperaPAES/api/pruebas/revision-saldo-bd.test.ts
 - SuperaPAES/api/pruebas/revision-saldo.test.ts
 - SuperaPAES/consola/src/App.test.tsx
+- SuperaPAES/consola/src/componentes/BarraSuperior.tsx
+- SuperaPAES/consola/src/componentes/PerfilSesion.tsx
 - SuperaPAES/consola/src/estado/busqueda-global.test.ts
 - SuperaPAES/consola/src/estado/formulario-tarifa.ts
+- SuperaPAES/consola/src/estado/almacen-sesion.ts
+- SuperaPAES/consola/src/estado/almacen-sesion.test.ts
+- SuperaPAES/consola/src/estado/identidad-sesion.ts
+- SuperaPAES/consola/src/estado/identidad-sesion.interaccion.test.tsx
 - SuperaPAES/consola/src/estado/reintento-desempates.ts
 - SuperaPAES/consola/src/estado/saldo.ts
+- SuperaPAES/consola/src/estado/sesion.tsx
+- SuperaPAES/consola/src/estilos/global.css
 - SuperaPAES/consola/src/paginas/configuracion/grupos.ts
 - SuperaPAES/consola/src/paginas/revisiones/PaginaRevisiones.tsx
 - SuperaPAES/consola/src/paginas/revisiones/ReintentarDesempates.tsx
@@ -142,6 +162,8 @@ La lista siguiente incluye la documentación oficial, la migración, el código 
 - SuperaPAES/consola/src/paginas/saldo/saldo.css
 - SuperaPAES/consola/src/rutas/secciones.ts
 - SuperaPAES/consola/src/servicios/revision.ts
+- SuperaPAES/consola/src/servicios/cuentas.ts
 - SuperaPAES/consola/src/servicios/saldo.ts
 - SuperaPAES/consola/src/tipos/saldo.ts
+- SuperaPAES/consola/src/tipos/index.ts
 - SuperaPAES/operaciones/saldo-docente.md

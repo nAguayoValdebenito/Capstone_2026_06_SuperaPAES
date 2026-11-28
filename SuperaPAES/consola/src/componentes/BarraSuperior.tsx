@@ -1,6 +1,6 @@
 // Barra superior de la consola: el botón del menú en el teléfono, las migas (rol, grupo y sección,
-// desde rutas/secciones.ts) y el botón de tema claro u oscuro (D4). El usuario y Cerrar sesión siguen
-// en el pie del menú.
+// desde rutas/secciones.ts), el perfil de la cuenta y el botón de tema claro u oscuro (D4).
+// Cerrar sesión sigue en el pie del menú.
 import type { RefObject } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { BusquedaGlobal } from '../estado/busqueda-global';
@@ -11,6 +11,7 @@ import { useTema } from '../estado/tema';
 import { NOMBRE_ROL_SESION, seccionDeRuta, tituloDeSubpagina } from '../rutas/secciones';
 import { Icono } from './Icono';
 import { Campana } from './Campana';
+import { PerfilSesion } from './PerfilSesion';
 
 function Migas() {
   const { usuario } = useSesion();
@@ -100,6 +101,7 @@ export function BarraSuperior({
         <Campana contadores={contadores} />
         <BotonTema />
       </div>
+      <PerfilSesion />
     </header>
   );
 }

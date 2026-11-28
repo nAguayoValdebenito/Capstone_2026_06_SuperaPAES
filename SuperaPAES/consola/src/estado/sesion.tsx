@@ -6,6 +6,7 @@ import { cerrar, renovar } from '../servicios/cuentas';
 import type { SesionIniciada, UsuarioInterno } from '../tipos';
 import { abrirSesion, borrarSesion, leerSesionGuardada, usuarioGuardado } from './almacen-sesion';
 import { ContextoSesion } from './contexto-sesion';
+import { useIdentidadSesion } from './identidad-sesion';
 
 // El token se lee del almacén en cada petición. Se configura al cargar el módulo y no en un efecto,
 // porque los efectos de las páginas corren antes que los del proveedor y su primera petición
@@ -20,6 +21,7 @@ export function ProveedorSesion({
   children: ReactNode;
 }) {
   const [usuario, cambiarUsuario] = useState(() => usuarioGuardado() ?? sesionInicial);
+  useIdentidadSesion(usuario, cambiarUsuario);
 
   const iniciarSesion = useCallback((sesion: SesionIniciada) => {
     const nuevo = abrirSesion(sesion);

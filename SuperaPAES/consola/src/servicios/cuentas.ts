@@ -17,6 +17,14 @@ export async function ingresar(credenciales: Credenciales): Promise<SesionInicia
   return data;
 }
 
+/** Identidad de la cuenta autenticada para recuperar el nombre en sesiones anteriores. */
+export async function obtenerMiCuenta(
+  signal: AbortSignal,
+): Promise<{ id: number; nombre: string }> {
+  const { data } = await solicitarAdmin<{ id: number; nombre: string }>('/cuentas/yo', { signal });
+  return data;
+}
+
 /** Cambia la credencial de renovación por una sesión nueva (la anterior deja de servir). */
 export async function renovar(tokenRenovacion: string): Promise<SesionIniciada> {
   const { data } = await solicitarAdmin<SesionIniciada>('/cuentas/renovar', {

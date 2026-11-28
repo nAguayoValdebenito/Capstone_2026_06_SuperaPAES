@@ -102,7 +102,8 @@ export function abrirSesion(sesion: SesionIniciada, ahora = Date.now()): Usuario
  * lo trae), el guardado de la misma cuenta.
  */
 function nombreDeLaCuenta(id: string, sesion: SesionIniciada): string | undefined {
-  if (sesion.usuario?.id === id && sesion.usuario.nombre) return sesion.usuario.nombre;
+  if (sesion.usuario && String(sesion.usuario.id) === id && sesion.usuario.nombre)
+    return sesion.usuario.nombre;
   const anterior = leerSesionGuardada();
   if (!anterior?.nombre) return undefined;
   // Con `ahora = 0` solo importa de quién es el token anterior, no si sigue vigente.
@@ -114,4 +115,14 @@ export function usuarioGuardado(ahora = Date.now()): UsuarioInterno | null {
   const sesion = leerSesionGuardada();
   const usuario = sesion ? usuarioDelToken(sesion.tokenAcceso, ahora) : null;
   return usuario && sesion?.nombre ? { ...usuario, nombre: sesion.nombre } : usuario;
+}
+
+/** Completa el nombre solo si la cuenta consultada sigue siendo la de la sesión guardada. */
+export function completarNombreGuardado(cuenta: {
+  id: number;
+  nombre: string;
+}): UsuarioInterno | null {
+  const sesion = leerSesionGuardada();
+  if (!sesion || usuarioDelToken(sesion.tokenAcceso)?.id !== String(cuenta.id)) return null;
+  return abrirSesion({ ...sesion, usuario: cuenta });
 }
