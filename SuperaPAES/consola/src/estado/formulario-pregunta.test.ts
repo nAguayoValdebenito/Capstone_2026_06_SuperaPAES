@@ -1,8 +1,8 @@
 // Reglas del formulario C03 (HU-12.3, RN-08, RF-G09): alternativas según la prueba, una sola correcta,
-// texto de lectura en Competencia Lectora, lo que se envía y los errores de la API bajo cada campo.
+// texto en Competencia Lectora e Historia, lo que se envía y los errores de la API bajo cada campo.
 import { describe, expect, it } from 'vitest';
 import { ErrorApi } from '../api/cliente';
-import { CL, M1, M2 } from '../pruebas/temario';
+import { CL, HCS, M1, M2 } from '../pruebas/temario';
 import type { PreguntaParaEditar } from '../tipos';
 import {
   armarDatos,
@@ -139,6 +139,7 @@ describe('lo que se envía a la API', () => {
         id: undefined,
         orden: '1',
         nuevo: { tipoTexto: 'literario', titulo: ' El faro ', contenido: 'Había…', imagenUrl: '' },
+        opcional: false,
       },
     });
 
@@ -156,6 +157,21 @@ describe('lo que se envía a la API', () => {
         imagenUrl: null,
       },
       ordenEnTexto: 1,
+    });
+  });
+
+  it('Historia exige texto en una pregunta nueva, no en una guardada sin texto antes de la regla', () => {
+    const nueva = completa(HCS);
+    const anterior = completa(HCS, { texto: { ...nueva.texto, opcional: true } });
+
+    expect(validarCampos(nueva, HCS).textoEstimuloId).toBe(
+      'En Historia y Ciencias Sociales cada pregunta va con su texto de lectura.',
+    );
+    expect(validarCampos(anterior, HCS)).toEqual({});
+    expect(armarDatos(anterior, HCS)).toMatchObject({
+      textoEstimuloId: null,
+      textoNuevo: null,
+      ordenEnTexto: null,
     });
   });
 
@@ -189,7 +205,8 @@ describe('lo que se envía a la API', () => {
     const campos = camposDePregunta(pregunta);
 
     expect(campos).toMatchObject({ ejeId: 20, correcta: 'C', dificultadSugerida: 'media' });
-    expect(campos.texto).toMatchObject({ modo: 'guardado', id: 12, orden: '3' });
+    expect(campos.texto).toMatchObject({ modo: 'guardado', id: 12, orden: '3', opcional: false });
+    expect(camposDePregunta({ ...pregunta, textoEstimuloId: null }).texto.opcional).toBe(true);
     // La explicación de cada alternativa se conserva al volver a guardar.
     expect(armarDatos(campos, CL).alternativas[2]?.explicacion).toBe('Porque sí.');
   });

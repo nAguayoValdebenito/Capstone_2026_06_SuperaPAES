@@ -11,6 +11,7 @@ type Validado<T = unknown> = RequestHandler<Record<string, string>, unknown, T>;
 
 export interface GeneradorControlador {
   crearLote: Validado<DatosNuevoLoteHttp>;
+  crearLoteFaltante: Validado;
   obtenerLote: Validado;
   listarLotes: RequestHandler;
   resultadoDeLote: Validado;
@@ -28,6 +29,14 @@ export function crearGeneradorControlador(servicio: GeneradorServicio): Generado
     // 202: quedó en la cola; 200: ya había un pedido idéntico pendiente y se devuelve ese.
     crearLote: async (req, res) => {
       const { lote, creado } = await servicio.crearLote(solicitanteDe(req), req.body);
+      responder(res, lote, { estado: creado ? 202 : 200 });
+    },
+    // Generar las que faltan de un lote incompleto: 202 si quedó en la cola, 200 si ya había uno igual.
+    crearLoteFaltante: async (req, res) => {
+      const { lote, creado } = await servicio.crearLoteFaltante(
+        solicitanteDe(req),
+        String(req.params.id),
+      );
       responder(res, lote, { estado: creado ? 202 : 200 });
     },
     obtenerLote: async (req, res) => {

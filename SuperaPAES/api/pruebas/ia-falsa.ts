@@ -18,6 +18,14 @@ export function habilidadPedida(solicitud: SolicitudGeneracion): string {
   return /Habilidad: .*?\(([A-Z]+)\)\./u.exec(solicitud.instruccion)?.[1] ?? 'RP';
 }
 
+/** La dificultad que pide la instrucción: «Dificultad pedida: media.». */
+export function dificultadPedida(
+  solicitud: SolicitudGeneracion,
+): PreguntaPropuesta['dificultadSugerida'] {
+  const codigo = /Dificultad pedida: (facil|media|dificil)\./u.exec(solicitud.instruccion)?.[1];
+  return (codigo ?? 'media') as PreguntaPropuesta['dificultadSugerida'];
+}
+
 /** Una propuesta válida de M1: la clave $5$ coincide con el resultado de la resolución. */
 export function propuestaValida(solicitud: SolicitudGeneracion, n: number): PreguntaPropuesta {
   const alternativas = solicitud.formato?.alternativas ?? 4;
@@ -34,7 +42,7 @@ export function propuestaValida(solicitud: SolicitudGeneracion, n: number): Preg
         i === 1 ? 'Con ese valor se cumple la igualdad.' : `Error de cálculo número ${String(i)}.`,
     })),
     explicacion: 'Se resta el mismo número a ambos lados de la igualdad.',
-    dificultadSugerida: 'media',
+    dificultadSugerida: dificultadPedida(solicitud),
   };
 }
 

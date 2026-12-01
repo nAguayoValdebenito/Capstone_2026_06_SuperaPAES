@@ -2,7 +2,9 @@
 // pendiente, llama a la IA una vez por pregunta (con su ficha), revisa la propuesta y guarda las válidas como
 // borrador. Cada resultado se guarda en una transacción propia junto con el avance del lote (generador.avance.ts),
 // así que si el proceso muere el lote sigue pendiente con lo ya hecho y el siguiente turno continúa donde quedó:
-// calcula las fichas que faltan (cantidad − válidas − descartadas), sin duplicar ni reiniciar.
+// calcula las fichas que faltan por dificultad (cuotas del lote menos válidas guardadas), sin duplicar ni reiniciar.
+// Cada descarte o falla de la IA se repone con otra ficha de la misma dificultad hasta completar las cuotas o
+// agotar el tope de intentos (factor_intentos_lote); si no se completa, el lote cierra con las válidas.
 // Un candado de sesión de PostgreSQL, por lote, impide que dos procesos trabajen el mismo lote a la vez.
 // Un lote se cierra «completado» si alguna pregunta fue válida y «fallido» si ninguna (decisión sobre el DAS 4.a
 // y 4.b, que se anota en el PR); la falla, si la hubo, queda en motivos_descarte.
@@ -16,7 +18,10 @@ import { prepararTurno } from './generador.turno.js';
 
 export type { DependenciasProcesador, OpcionesProcesador } from './generador.procesador.tipos.js';
 
-/** Plazo máximo del turno de un lote; al vencer se cierra con lo que tenga (ajuste A). */
+/**
+ * Plazo máximo del turno de un lote. Al vencer, un lote sin texto queda pendiente y el turno siguiente sigue
+ * con lo que falta (cada pregunta ya está guardada); uno con texto guarda lo acumulado y cierra.
+ */
 export const PLAZO_MAXIMO_LOTE_MS = 20 * 60_000;
 /** Los candados de los lotes viven en su propio rango, lejos de los de transacción (hashtext, 32 bits). */
 const BASE_DE_CLAVES = 1n << 62n;
@@ -48,6 +53,8 @@ async function procesarLote(d: DependenciasProcesador, id: string): Promise<bool
   let cierre: CierreDeLote;
   if (typeof turno === 'string') cierre = turno;
   else cierre = lote.conTexto ? await trabajarConTexto(d, turno) : await trabajar(d, turno);
+  // Sin texto, lo hecho ya está guardado: el plazo pausa el lote y el próximo turno continúa.
+  if (cierre === 'plazo' && !lote.conTexto) return false;
   await cerrarLote(d, id, cierre);
   return true;
 }

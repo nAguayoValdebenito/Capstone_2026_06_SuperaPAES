@@ -1,5 +1,6 @@
 // El turno de un lote (HU-16.2): arma lo que hace falta para trabajarlo, las fichas de las preguntas que
-// faltan y la llamada a la IA de cada una. No guarda nada: eso lo hace generador.avance.ts.
+// faltan para completar cada cuota de dificultad (RN-09), la ficha con que se repone un descarte y la llamada a
+// la IA de cada una. No guarda nada: eso lo hace generador.avance.ts.
 import type { SolicitudGeneracion } from '../../adaptadores/ia/proveedor.js';
 import {
   ErrorIANoDisponible,
@@ -8,8 +9,15 @@ import {
   ErrorPrecioIaNoConfigurado,
 } from '../../comun/errores.js';
 import { leerPrecios, type Precios } from './generador.costo.js';
-import { armarFichas, type Ficha } from './generador.fichas.js';
+import {
+  armarFichasDeCuotas,
+  DIFICULTADES,
+  reponerFicha,
+  type Cuotas,
+  type Ficha,
+} from './generador.fichas.js';
 import { construirInstruccion, contextosDe, esNumerica } from './generador.instrucciones.js';
+import { leerFactorDeIntentos, topeDeIntentos } from './generador.intentos.js';
 import type { FilaLote } from './generador.lotes.repositorio.js';
 import type { CierreDeLote } from './generador.motivos.js';
 import { construirInstruccionTexto, temaDeTexto, tipoDeTextoDe } from './generador.texto.js';
@@ -58,6 +66,7 @@ export async function prepararTurno(
   const precios = await preciosOCierre(d);
   if (typeof precios === 'string') return precios;
   const concurrencia = Math.round((await numeroOpcional(d, 'concurrencia_ia')) ?? 1);
+  const guardadas = await d.preguntas.validasPorDificultadDeLote(lote.id);
   return {
     lote,
     contenido,
@@ -68,26 +77,69 @@ export async function prepararTurno(
     limiteMs: d.reloj().getTime() + plazoMs,
     existentes: await d.preguntas.enunciadosDelContenido(lote.contenidoId),
     ejemplos: await d.preguntas.ejemplosAprobados(lote.contenidoId, EJEMPLOS_POR_PREGUNTA),
-    mezcla: await d.temario.mezclaDeDificultad(),
+    cuotas: lote.cuotas,
+    validasPorDificultad: porDificultad(guardadas),
+    intentosHechos: lote.validas + lote.descartadas,
+    topeIntentos: topeDeIntentos(lote.cantidad, await leerFactorDeIntentos(d.administracion)),
+    maximoDiario: await d.administracion.obtenerParametroEntero('tope_diario_ia'),
     fallasSeguidas: 0,
   };
 }
 
-/** Las fichas de las preguntas que faltan: lo pedido menos lo que ya se hizo (reanudación del lote). */
-export function fichasQueFaltan(d: DependenciasProcesador, turno: Turno): Ficha[] {
-  const { lote, contenido } = turno;
+/** Un conteo por dificultad con las tres claves (las que no vienen valen 0). */
+function porDificultad(conteo: Record<string, number>): Cuotas {
+  return {
+    facil: conteo['facil'] ?? 0,
+    media: conteo['media'] ?? 0,
+    dificil: conteo['dificil'] ?? 0,
+  };
+}
+
+/** RN-09: lo que falta de cada cuota; nunca negativo, aunque una dificultad ya esté completa. */
+export function faltantesPorDificultad(
+  turno: Pick<Turno, 'cuotas' | 'validasPorDificultad'>,
+): Cuotas {
+  const faltan = { facil: 0, media: 0, dificil: 0 };
+  for (const codigo of DIFICULTADES) {
+    faltan[codigo] = Math.max(turno.cuotas[codigo] - turno.validasPorDificultad[codigo], 0);
+  }
+  return faltan;
+}
+
+function baseDeFichas(d: DependenciasProcesador, turno: Turno) {
+  const { contenido } = turno;
   const prueba = contenido.prueba;
-  return armarFichas({
-    cantidad: Math.max(lote.cantidad - lote.validas - lote.descartadas, 0),
+  return {
     nombreContenido: contenido.nombre,
     descriptores: contenido.descriptores,
     habilidades: prueba.habilidades,
-    mezcla: turno.mezcla,
     contextos: contextosDe(prueba.codigo),
     numerica: esNumerica(prueba.codigo),
     usarResultadoObjetivo: d.opciones?.usarResultadoObjetivo ?? true,
     aleatorio: azarDe(d),
+  };
+}
+
+/**
+ * Las fichas de las preguntas que faltan para completar cada cuota (reanudación del lote): se cuentan desde las
+ * válidas guardadas por dificultad, no desde lo que se intentó, para que la mezcla no se desvíe.
+ */
+export function fichasQueFaltan(d: DependenciasProcesador, turno: Turno): Ficha[] {
+  return armarFichasDeCuotas({
+    ...baseDeFichas(d, turno),
+    cuotas: faltantesPorDificultad(turno),
+    desde: turno.intentosHechos,
   });
+}
+
+/** La ficha que repone un puesto descartado o fallido: misma dificultad y habilidad, otro subtema y contexto. */
+export function reponer(
+  d: DependenciasProcesador,
+  turno: Turno,
+  ficha: Ficha,
+  motivo: string,
+): Ficha {
+  return reponerFicha(ficha, motivo, baseDeFichas(d, turno));
 }
 
 const FALLAS_DE_LA_IA = [
@@ -143,7 +195,10 @@ async function llamar(d: DependenciasProcesador, solicitud: SolicitudGeneracion)
 export const pedirPropuesta = (d: DependenciasProcesador, turno: Turno, ficha: Ficha) =>
   llamar(d, solicitudDe(turno, ficha));
 
-/** Pide a la IA el texto de lectura del lote (HU-18.1), de un tema sorteado y del tipo que dice el eje. */
+/**
+ * Pide a la IA el texto del lote o del grupo (HU-18.1): en Competencia Lectora de un tema sorteado y del tipo que
+ * dice el eje; en Historia, una fuente de una clase sorteada.
+ */
 export function pedirTexto(d: DependenciasProcesador, turno: Turno): Promise<Intento> {
   const { contenido } = turno;
   return llamar(d, {
@@ -152,7 +207,7 @@ export function pedirTexto(d: DependenciasProcesador, turno: Turno): Promise<Int
       eje: contenido.eje.nombre,
       contenido: contenido.nombre,
       curso: contenido.curso,
-      tema: temaDeTexto(azarDe(d)),
+      tema: temaDeTexto(azarDe(d), contenido.prueba.codigo),
       tipo: tipoDeTextoDe(contenido.eje.nombre),
     }),
     salida: 'texto',
@@ -160,14 +215,27 @@ export function pedirTexto(d: DependenciasProcesador, turno: Turno): Promise<Int
   });
 }
 
-/** Antes de cada llamada: el plazo del turno y el tope mensual de gasto (RNF-03), con lo ya gastado. */
+/**
+ * Antes de cada tanda: el tope de intentos del lote, el plazo del turno, el tope mensual de gasto y, cuando el
+ * lote ya pasó lo que reservó al crearse, el tope diario de intentos (RNF-03).
+ */
 export async function motivoParaParar(
   d: DependenciasProcesador,
   turno: Turno,
 ): Promise<CierreDeLote | null> {
+  if (turno.intentosHechos >= turno.topeIntentos) return 'intentos_agotados';
   const ahora = d.reloj();
   if (ahora.getTime() >= turno.limiteMs) return 'plazo';
   const { gastado, sinCosto } = await d.lotes.gastoMensual(ahora);
   if (sinCosto) return 'precio_no_configurado';
-  return gastado >= turno.maximoMensual ? 'tope_mensual' : null;
+  if (gastado >= turno.maximoMensual) return 'tope_mensual';
+  if (turno.intentosHechos >= turno.lote.cantidad) {
+    const usadas = await d.lotes.usoDiario(ahora);
+    if (usadas >= turno.maximoDiario) return 'tope_diario';
+  }
+  return null;
 }
+
+/** Cuántos intentos caben en la próxima tanda: la concurrencia, sin pasar del tope del lote. */
+export const intentosDisponibles = (turno: Turno): number =>
+  Math.min(turno.concurrencia, Math.max(turno.topeIntentos - turno.intentosHechos, 0));

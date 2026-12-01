@@ -7,7 +7,7 @@
 import type { EjemploDePregunta } from '../preguntas/index.js';
 import type { CodigoDificultad, Ficha } from './generador.fichas.js';
 
-export const VERSION_INSTRUCCIONES = '1.0';
+export const VERSION_INSTRUCCIONES = '1.1';
 
 const PRUEBAS_NUMERICAS = new Set(['M1', 'M2']);
 const MAXIMO_ENUNCIADOS_PREVIOS = 15;
@@ -171,8 +171,12 @@ const REGLA_RESOLUCION_CONCEPTUAL =
 const REGLA_SOLO_EL_TEXTO =
   '2. Antes de las alternativas, escribe en "resolucion" el razonamiento breve y definitivo que lleva a la respuesta correcta, apoyándote en una parte concreta del texto. La pregunta debe poder responderse solo con el texto, sin conocimientos externos, y no debe inventar datos que el texto no contiene.';
 
+const REGLA_CON_FUENTE =
+  '2. Antes de las alternativas, escribe en "resolucion" el razonamiento breve y definitivo que lleva a la respuesta correcta, apoyándote en una parte concreta de la fuente y, si hace falta, en el contenido del temario. La pregunta debe necesitar la fuente para responderse y no debe inventar datos que la fuente no contiene.';
+
 function reglaDeResolucion(d: DatosInstruccion): string {
-  if (d.texto) return REGLA_SOLO_EL_TEXTO;
+  // Competencia Lectora se responde solo con el texto; la fuente de Historia se lee con el contenido.
+  if (d.texto) return d.prueba.codigo === 'CL' ? REGLA_SOLO_EL_TEXTO : REGLA_CON_FUENTE;
   return esNumerica(d.prueba.codigo) ? REGLA_RESOLUCION_NUMERICA : REGLA_RESOLUCION_CONCEPTUAL;
 }
 
@@ -192,6 +196,32 @@ function reglas(d: DatosInstruccion): string[] {
   ];
 }
 
+/** Lo que se le dice a la IA al reponer un puesto, según el motivo del descarte anterior (nunca su texto). */
+const CORRECCIONES: Record<string, string> = {
+  formato_invalido: 'la respuesta no tenía el formato pedido; responde solo con el JSON pedido',
+  alternativas_incorrectas: 'no tenía exactamente las alternativas pedidas con una sola correcta',
+  habilidad_invalida: 'no declaraba la habilidad pedida',
+  dificultad_distinta:
+    'la dificultad declarada no era la pedida; ajusta la pregunta a la dificultad pedida y declara esa',
+  alternativa_repetida: 'tenía alternativas repetidas',
+  enunciado_duplicado:
+    'el enunciado repetía una pregunta existente; plantea una situación distinta',
+  explicacion_larga: 'las explicaciones eran demasiado largas; escríbelas breves',
+  borrador_en_explicacion: 'las explicaciones tenían borradores o autocorrecciones',
+  clave_incoherente:
+    'la alternativa correcta no coincidía con el resultado de la resolución; verifica el cálculo antes de marcarla',
+  letras_en_explicacion: 'las explicaciones nombraban letras de alternativas',
+  sin_tildes: 'el texto venía sin tildes',
+  signos_de_interrogacion: 'faltaba el signo de interrogación de apertura',
+};
+
+function bloqueCorreccion(ficha: Ficha): string {
+  const correccion = ficha.motivoAnterior ? CORRECCIONES[ficha.motivoAnterior] : undefined;
+  return correccion
+    ? `Un intento anterior de esta misma pregunta se descartó porque ${correccion}. No repitas ese error.`
+    : '';
+}
+
 export function construirInstruccion(d: DatosInstruccion): string {
   const curso = d.curso ? dato(d.curso) : 'enseñanza media';
   const objetivo = d.ficha.resultadoObjetivo;
@@ -205,6 +235,7 @@ export function construirInstruccion(d: DatosInstruccion): string {
       ? ''
       : `Como sugerencia, puedes diseñar el problema para que la respuesta correcta sea ${String(objetivo)}; si no calza de forma natural, prioriza que el problema sea claro.`,
     reglas(d).join('\n'),
+    bloqueCorreccion(d.ficha),
     bloqueEjemplos(d.ejemplos),
     bloquePrevios(d.enunciadosPrevios),
   ];

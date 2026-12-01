@@ -155,7 +155,7 @@ function contenidoValido(tx: Ejecutor, datos: AlcancePractica): Promise<boolean>
 const TEMARIO = `
   SELECT p.id AS "pruebaId", p.codigo AS "pruebaCodigo", p.nombre AS "pruebaNombre",
          p.opciones_min AS "opcionesMin", p.opciones_max AS "opcionesMax",
-         p.textos IS NOT NULL AS "requiereTexto",
+         p.texto_obligatorio AS "requiereTexto",
          e.id AS "ejeId", e.nombre AS "ejeNombre", c.id AS "contenidoId", c.nombre AS "contenidoNombre"
     FROM contenido.prueba p
     LEFT JOIN contenido.eje_tematico e ON e.prueba_id = p.id

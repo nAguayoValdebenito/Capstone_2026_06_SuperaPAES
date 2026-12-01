@@ -11,6 +11,13 @@ export interface MotivosLote {
   cierre?: string;
 }
 
+/** Preguntas por dificultad (RN-09): las cuotas del lote o las válidas que ya guardó. */
+export interface PorDificultad {
+  facil: number;
+  media: number;
+  dificil: number;
+}
+
 export interface Lote {
   id: string;
   estado: EstadoLote;
@@ -19,7 +26,11 @@ export interface Lote {
   conTexto: boolean;
   validas: number;
   descartadas: number;
+  /** Intentos hechos: válidas más descartadas. El lote repone cada descarte hasta topeIntentos. */
   procesadas: number;
+  /** Las preguntas válidas que debe entregar por dificultad, fijadas al pedirlo. */
+  cuotas: PorDificultad;
+  topeIntentos: number;
   modelo: string;
   motivos: MotivosLote | null;
   creadoEn: string;
@@ -50,12 +61,14 @@ export interface DescarteDeLote {
 export interface ResultadoLote {
   preguntas: PreguntaDeLote[];
   descartes: DescarteDeLote[];
+  cuotas: PorDificultad;
+  validasPorDificultad: PorDificultad;
 }
 
+/** Si el lote lleva texto no va en el pedido: lo decide el servidor con la prueba del contenido. */
 export interface PedidoLote {
   contenidoId: number;
   cantidad: number;
-  conTexto: boolean;
 }
 
 export interface PaginaLotes {

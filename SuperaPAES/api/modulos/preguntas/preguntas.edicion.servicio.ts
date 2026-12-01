@@ -122,10 +122,14 @@ async function leer(
   return aPreguntaParaEditar(fila, pruebas);
 }
 
-/** Revisa la pregunta contra su prueba; devuelve el temario para no volver a pedirlo. */
+/**
+ * Revisa la pregunta contra su prueba; devuelve el temario para no volver a pedirlo. `textoPrevio`: al editar,
+ * si la pregunta ya tenía un texto (ver problemasDePregunta).
+ */
 async function comprobar(
   { temario, listas, repositorio, textos }: DependenciasEdicionPreguntas,
   datos: DatosPregunta,
+  textoPrevio = true,
 ): Promise<PruebaTemario[]> {
   const pruebas = await temario.listarTemario();
   const prueba = pruebas.find((candidata) => candidata.id === datos.pruebaId);
@@ -133,7 +137,7 @@ async function comprobar(
   const existeTexto =
     datos.textoEstimuloId !== null && (await repositorio.existeTexto(datos.textoEstimuloId));
   const problemas = [
-    ...problemasDePregunta(datos, prueba, dificultades, existeTexto),
+    ...problemasDePregunta(datos, prueba, dificultades, { existeTexto, textoPrevio }),
     ...(datos.textoNuevo ? await textos.problemasDeTexto(datos.textoNuevo, 'textoNuevo.') : []),
   ];
   if (problemas.length > 0) throw new ErrorValidacion(problemas, problemas[0]?.mensaje);
@@ -208,7 +212,8 @@ async function editarPregunta(
   [id, datos]: [string, DatosPregunta],
 ): Promise<PreguntaParaEditar> {
   const { unidadDeTrabajo, repositorio } = dependencias;
-  const pruebas = await comprobar(dependencias, datos);
+  const previa = await repositorio.obtener(id);
+  const pruebas = await comprobar(dependencias, datos, (previa?.textoEstimuloId ?? null) !== null);
   return traducirErrores(() =>
     unidadDeTrabajo.enTransaccion(async (tx) => {
       await repositorio.fijarAutor(autorId, tx);

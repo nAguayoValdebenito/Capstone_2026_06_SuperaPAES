@@ -9,8 +9,10 @@ import {
   enlaceAlBanco,
   ESTADOS_LOTE,
   faltaDetalle,
+  loteIncompleto,
   motivosLegibles,
   notaDeCierre,
+  textoDeAvance,
   ubicarContenido,
 } from '../../utilidades/generador';
 import { ResultadoDelLote } from './ResultadoDelLote';
@@ -37,10 +39,10 @@ function Avance({ lote }: { lote: Lote }) {
   return (
     <>
       <p>
-        Procesadas {lote.procesadas} de {lote.cantidad}. Puedes salir de esta página: el lote sigue
-        en proceso.
+        Cada pregunta descartada se repone con otra de la misma dificultad. Puedes salir de esta
+        página: el lote sigue en proceso.
       </p>
-      <progress value={lote.procesadas} max={lote.cantidad} aria-label="Avance del lote" />
+      <progress value={lote.validas} max={lote.cantidad} aria-label="Avance del lote" />
     </>
   );
 }
@@ -59,14 +61,47 @@ function Resultado({ lote, carga }: { lote: Lote; carga: Carga<ResultadoLote> })
   );
 }
 
+/** HU-17.4: el lote cerró con menos válidas que las pedidas; se puede pedir lo que faltó en un lote nuevo. */
+function Incompleto({
+  lote,
+  enviando,
+  alPedirFaltantes,
+}: {
+  lote: Lote;
+  enviando: boolean;
+  alPedirFaltantes: (loteId: string) => void;
+}) {
+  const faltan = lote.cantidad - lote.validas;
+  return (
+    <div className="generador__incompleto">
+      <p>
+        El lote entregó {lote.validas} de {lote.cantidad} preguntas. Faltan {faltan}, con la
+        dificultad que les correspondía.
+      </p>
+      <button
+        type="button"
+        className="boton"
+        disabled={enviando}
+        onClick={() => alPedirFaltantes(lote.id)}
+      >
+        Generar las que faltan
+      </button>
+    </div>
+  );
+}
+
 export function DetalleLote({
   lote,
   resultado,
   pruebas,
+  enviando,
+  alPedirFaltantes,
 }: {
   lote: Lote | null;
   resultado: Carga<ResultadoLote>;
   pruebas: readonly PruebaTemario[];
+  enviando: boolean;
+  alPedirFaltantes: (loteId: string) => void;
 }) {
   if (!lote) {
     return (
@@ -87,11 +122,13 @@ export function DetalleLote({
         <span className={`etiqueta etiqueta--${lote.estado}`}>{ESTADOS_LOTE[lote.estado]}</span>
       </div>
       <p>
-        Válidas: <strong>{lote.validas}</strong> · Descartadas: <strong>{lote.descartadas}</strong>{' '}
-        · Modelo: {lote.modelo}
+        <strong>{textoDeAvance(lote)}</strong> · Modelo: {lote.modelo}
         {lote.conTexto && ' · Con texto de lectura'}
       </p>
       {nota && <p className="estado__error">{nota}</p>}
+      {loteIncompleto(lote) && (
+        <Incompleto lote={lote} enviando={enviando} alPedirFaltantes={alPedirFaltantes} />
+      )}
       <Resultado lote={lote} carga={resultado} />
       {lote.validas > 0 && (
         <Link to={enlaceAlBanco(pruebas, lote)}>Ver en el banco de preguntas</Link>

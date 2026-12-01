@@ -60,8 +60,13 @@ describe.skipIf(!urlBase)('enviar a revisión con PostgreSQL (HU-21, CP-15)', ()
 
   /** Una pregunta en borrador del primer contenido del área indicada, creada por `autor`. */
   async function pregunta(area: string, autor: string) {
-    const { rows } = await base.bd.query<{ prueba: number; contenido: number; habilidad: number }>(
-      `SELECT c.prueba_id AS prueba, c.id AS contenido,
+    const { rows } = await base.bd.query<{
+      prueba: number;
+      contenido: number;
+      habilidad: number;
+      conTexto: boolean;
+    }>(
+      `SELECT c.prueba_id AS prueba, c.id AS contenido, p.texto_obligatorio AS "conTexto",
               (SELECT min(h.id) FROM contenido.habilidad h WHERE h.prueba_id = c.prueba_id) AS habilidad
          FROM contenido.contenido_tematico c JOIN contenido.area a ON a.id = c.area_id
         JOIN contenido.prueba p ON p.id = c.prueba_id
@@ -78,6 +83,15 @@ describe.skipIf(!urlBase)('enviar a revisión con PostgreSQL (HU-21, CP-15)', ()
       tipoPregunta: 'seleccion_multiple',
       enunciado: `Pregunta de ${area}`,
       explicacion: 'Explicación.',
+      // Historia lleva texto en las preguntas nuevas (migración 018).
+      ...(fila.conTexto && {
+        textoNuevo: {
+          tipoTexto: 'no_literario',
+          titulo: `Fuente de ${area}`,
+          contenido: 'Fuente.',
+        },
+        ordenEnTexto: 1,
+      }),
       alternativas: alternativas(4, ['B']),
     });
     return (await servicios.preguntas.crearPregunta(autor, datos)).id;

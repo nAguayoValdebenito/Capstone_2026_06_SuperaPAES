@@ -5,6 +5,11 @@
 
 export type CodigoDificultad = 'facil' | 'media' | 'dificil';
 
+/** Preguntas que debe entregar un lote por dificultad (contenido.lote_generacion.cuotas, RN-09). */
+export type Cuotas = Record<CodigoDificultad, number>;
+
+export const DIFICULTADES: readonly CodigoDificultad[] = ['facil', 'media', 'dificil'];
+
 export interface HabilidadDeFicha {
   codigo: string;
   nombre: string;
@@ -20,6 +25,8 @@ export interface Ficha {
   contexto: string;
   /** Respuesta correcta que se sugiere (solo pruebas numéricas); null si no se usa. */
   resultadoObjetivo: number | null;
+  /** Al reponer un puesto: el motivo por el que se descartó el intento anterior (nunca su texto). */
+  motivoAnterior?: string;
 }
 
 export interface EntradaFichas {
@@ -101,26 +108,33 @@ function sortearObjetivo(
   return valor;
 }
 
-export function armarFichas(entrada: EntradaFichas): Ficha[] {
-  const { aleatorio, cantidad } = entrada;
+/** Lo que las fichas necesitan del contenido y la prueba, sin la cantidad ni la mezcla. */
+export type BaseFichas = Omit<EntradaFichas, 'cantidad' | 'mezcla'>;
+
+/**
+ * Una ficha por pregunta de cada cuota (RN-09), con la dificultad ya fijada. `desde` numera los puestos
+ * después de los que ya existen, para que el detalle de descartes no repita números.
+ */
+export function armarFichasDeCuotas(
+  entrada: BaseFichas & { cuotas: Cuotas; desde?: number },
+): Ficha[] {
+  const { aleatorio, cuotas } = entrada;
   const subtemas = barajar(
     subDescriptores(entrada.descriptores, entrada.nombreContenido),
     aleatorio,
   );
   const habilidades = barajar(entrada.habilidades, aleatorio);
   const contextos = barajar(entrada.contextos, aleatorio);
-  const cuotas = repartirDificultades(cantidad, entrada.mezcla);
   const dificultades = barajar(
-    [
-      ...Array<CodigoDificultad>(cuotas.facil).fill('facil'),
-      ...Array<CodigoDificultad>(cuotas.media).fill('media'),
-      ...Array<CodigoDificultad>(cuotas.dificil).fill('dificil'),
-    ],
+    DIFICULTADES.flatMap((codigo) =>
+      Array<CodigoDificultad>(Math.max(cuotas[codigo], 0)).fill(codigo),
+    ),
     aleatorio,
   );
   const usados = new Set<number>();
+  const desde = entrada.desde ?? 0;
   return dificultades.map((dificultad, i) => ({
-    orden: i + 1,
+    orden: desde + i + 1,
     subDescriptor: subtemas[i % subtemas.length]!,
     habilidad: habilidades[i % habilidades.length]!,
     dificultad,
@@ -130,4 +144,47 @@ export function armarFichas(entrada: EntradaFichas): Ficha[] {
         ? sortearObjetivo(dificultad, usados, aleatorio)
         : null,
   }));
+}
+
+export function armarFichas(entrada: EntradaFichas): Ficha[] {
+  const { cantidad, mezcla, ...base } = entrada;
+  return armarFichasDeCuotas({ ...base, cuotas: repartirDificultades(cantidad, mezcla) });
+}
+
+/** Otro valor de la lista distinto del anterior, si lo hay. */
+function otroDe<T>(lista: readonly T[], anterior: T, aleatorio: () => number): T {
+  const opciones = lista.filter((valor) => valor !== anterior);
+  if (opciones.length === 0) return anterior;
+  return opciones[Math.min(Math.floor(aleatorio() * opciones.length), opciones.length - 1)]!;
+}
+
+/**
+ * La ficha con que se repone un puesto descartado: misma dificultad (RN-09) y misma habilidad (en Lectora,
+ * la cobertura de Localizar, Interpretar y Evaluar), con otro subtema y otro contexto si los hay.
+ */
+export function reponerFicha(
+  ficha: Ficha,
+  motivo: string,
+  base: Pick<
+    BaseFichas,
+    | 'descriptores'
+    | 'nombreContenido'
+    | 'contextos'
+    | 'numerica'
+    | 'usarResultadoObjetivo'
+    | 'aleatorio'
+  >,
+): Ficha {
+  const { aleatorio } = base;
+  const subtemas = subDescriptores(base.descriptores, base.nombreContenido);
+  return {
+    ...ficha,
+    subDescriptor: otroDe(subtemas, ficha.subDescriptor, aleatorio),
+    contexto: otroDe(base.contextos, ficha.contexto, aleatorio),
+    resultadoObjetivo:
+      base.numerica && base.usarResultadoObjetivo
+        ? sortearObjetivo(ficha.dificultad, new Set([ficha.resultadoObjetivo ?? NaN]), aleatorio)
+        : null,
+    motivoAnterior: motivo,
+  };
 }

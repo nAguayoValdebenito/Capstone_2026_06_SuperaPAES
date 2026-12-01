@@ -35,7 +35,7 @@ export function problemasDeCantidad(
   return problemas;
 }
 
-/** RN-08: toda pregunta de la prueba que lo exige (Competencia Lectora) va con su texto de lectura. */
+/** RN-08: toda pregunta de la prueba que lo exige (Competencia Lectora e Historia) va con su texto. */
 export const faltaElTexto = (prueba: PruebaTemario): ProblemaDeCampo =>
   problema('textoEstimuloId', `En ${prueba.nombre} cada pregunta va con su texto de lectura.`);
 
@@ -80,13 +80,15 @@ function problemasDelTemario(
 
 /**
  * Todo lo que falta o no corresponde en la pregunta, para mostrarlo de una vez en el formulario (C03).
- * `existeTexto` dice si el texto de lectura elegido está guardado.
+ * `existeTexto` dice si el texto de lectura elegido está guardado. `textoPrevio` dice, al editar, si la pregunta
+ * ya tenía un texto: una pregunta guardada sin texto antes de que su prueba lo exigiera (Historia) se sigue
+ * pudiendo editar sin él; las nuevas y las que ya tienen uno lo llevan siempre.
  */
 export function problemasDePregunta(
   datos: DatosPregunta,
   prueba: PruebaTemario | undefined,
   dificultades: readonly Opcion[],
-  existeTexto: boolean,
+  { existeTexto, textoPrevio = true }: { existeTexto: boolean; textoPrevio?: boolean },
 ): ProblemaDeCampo[] {
   if (!prueba) return [problema('pruebaId', 'La prueba no existe.')];
   const problemas = [
@@ -94,7 +96,7 @@ export function problemasDePregunta(
     ...problemasDeAlternativas(datos.alternativas, prueba),
   ];
   const sinTexto = datos.textoEstimuloId === null && datos.textoNuevo === null;
-  if (prueba.requiereTexto && sinTexto) {
+  if (prueba.requiereTexto && textoPrevio && sinTexto) {
     problemas.push(faltaElTexto(prueba));
   } else if (datos.textoEstimuloId !== null && !existeTexto) {
     problemas.push(problema('textoEstimuloId', 'El texto de lectura no existe.'));

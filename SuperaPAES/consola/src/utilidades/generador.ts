@@ -1,7 +1,7 @@
 // Textos y cálculos de C05 · Generador con IA: traduce los códigos del lote y ubica su contenido.
 import { busquedaDe } from '../estado/banco';
 import type { PruebaTemario } from '../tipos';
-import type { EstadoLote, Lote, ResultadoLote, UsoIa } from '../tipos/generador';
+import type { EstadoLote, Lote, PorDificultad, ResultadoLote, UsoIa } from '../tipos/generador';
 
 export const ESTADOS_LOTE: Record<EstadoLote, string> = {
   pendiente: 'En proceso',
@@ -24,12 +24,18 @@ const MOTIVOS: Record<string, string> = {
   texto_invalido: 'El texto de lectura no era válido',
   texto_corto: 'El texto de lectura era demasiado corto',
   texto_largo: 'El texto de lectura era demasiado largo',
+  dificultad_distinta: 'La dificultad declarada no era la pedida',
   IA_NO_DISPONIBLE: 'La IA no respondió',
+  IA_RESPUESTA_INVALIDA: 'La IA entregó una respuesta que no se pudo leer',
+  IA_SALDO_AGOTADO: 'Se agotó el saldo de la IA',
   ERROR_AL_GUARDAR: 'No se pudo guardar la pregunta',
 };
 
 const CIERRES: Record<string, string> = {
   plazo: 'El lote se cerró porque venció su plazo.',
+  intentos_agotados: 'El lote cerró con las válidas porque se agotaron los intentos.',
+  tope_diario:
+    'El lote cerró con las válidas porque se alcanzó el tope diario de intentos de la IA.',
   saldo_agotado: 'El lote se detuvo porque se agotó el saldo de la IA.',
   ia_no_disponible: 'El lote se detuvo porque la IA dejó de responder.',
   tope_mensual: 'El lote se detuvo porque se alcanzó el tope mensual de gasto.',
@@ -48,39 +54,80 @@ const DIFICULTADES: Record<string, string> = {
 
 export interface FilaResultado {
   clave: string;
-  propuesta: string;
-  /** Solo las válidas: de las descartadas no se guarda el texto del modelo. */
-  enunciado: string | null;
+  enunciado: string;
   habilidad: string;
   dificultad: string;
   resultado: string;
-  /** La pregunta que se abre en el banco, si quedó guardada. */
-  preguntaId: string | null;
+  /** La pregunta que se abre en el banco. */
+  preguntaId: string;
 }
 
-/** Una fila por pregunta: primero las válidas y después las descartadas, por su número en el lote. */
-export function filasDelResultado({ preguntas, descartes }: ResultadoLote): FilaResultado[] {
-  const validas = preguntas.map((pregunta, indice) => ({
+const nombreDeDificultad = (codigo: string | null) =>
+  codigo === null ? '—' : (DIFICULTADES[codigo] ?? codigo);
+
+/** Una fila por pregunta válida del lote, que es lo que el lote entrega (RN-09). */
+export function filasDelResultado({ preguntas }: ResultadoLote): FilaResultado[] {
+  return preguntas.map((pregunta) => ({
     clave: `valida-${pregunta.id}`,
-    propuesta: `Pregunta ${String(indice + 1)}`,
     enunciado: pregunta.enunciado,
     habilidad: pregunta.habilidad,
-    dificultad: pregunta.dificultadSugerida ?? '—',
+    dificultad: nombreDeDificultad(pregunta.dificultadSugerida),
     resultado: pregunta.estado === 'Borrador' ? 'Borrador creado' : pregunta.estado,
     preguntaId: pregunta.id,
   }));
-  const descartadas = [...descartes]
+}
+
+export interface FilaDescarte {
+  clave: string;
+  intento: string;
+  habilidad: string;
+  dificultad: string;
+  motivo: string;
+}
+
+/**
+ * Cada intento descartado, por su número de intento. No se muestra el enunciado: de las descartadas no se guarda
+ * el texto del modelo (HU-16.5). Cada descarte se repuso con otra pregunta de la misma dificultad.
+ */
+export function filasDeDescartes({ descartes }: ResultadoLote): FilaDescarte[] {
+  return [...descartes]
     .sort((a, b) => a.orden - b.orden)
     .map((descarte) => ({
       clave: `descarte-${String(descarte.orden)}`,
-      propuesta: `Pregunta ${String(descarte.orden)}`,
-      enunciado: null,
+      intento: `Intento ${String(descarte.orden)}`,
       habilidad: descarte.habilidad,
-      dificultad: DIFICULTADES[descarte.dificultad] ?? descarte.dificultad,
-      resultado: `Descartada: ${textoDeMotivo(descarte.motivo)}`,
-      preguntaId: null,
+      dificultad: nombreDeDificultad(descarte.dificultad),
+      motivo: textoDeMotivo(descarte.motivo),
     }));
-  return [...validas, ...descartadas];
+}
+
+export interface AvanceDeDificultad {
+  dificultad: string;
+  validas: number;
+  cuota: number;
+}
+
+/** Válidas sobre la cuota de cada dificultad (RN-09); omite las dificultades sin cuota. */
+export function avancePorDificultad(
+  cuotas: PorDificultad,
+  validas: PorDificultad,
+): AvanceDeDificultad[] {
+  return (['facil', 'media', 'dificil'] as const)
+    .filter((codigo) => cuotas[codigo] > 0)
+    .map((codigo) => ({
+      dificultad: nombreDeDificultad(codigo),
+      validas: validas[codigo],
+      cuota: cuotas[codigo],
+    }));
+}
+
+/** Un lote cerrado que entregó menos válidas que las pedidas: se puede pedir lo que faltó (HU-17.4). */
+export const loteIncompleto = ({ estado, validas, cantidad }: Lote) =>
+  estado !== 'pendiente' && validas < cantidad;
+
+/** "Válidas X de N · Intentos M de T": lo que entrega el lote y lo que gastó para lograrlo. */
+export function textoDeAvance({ validas, cantidad, procesadas, topeIntentos }: Lote): string {
+  return `Válidas ${String(validas)} de ${String(cantidad)} · Intentos ${String(procesadas)} de ${String(topeIntentos)}`;
 }
 
 /** Si hay descartes que la tabla no muestra: lotes antiguos o textos de lectura rechazados. */
@@ -96,7 +143,7 @@ const dolares = new Intl.NumberFormat('es-CL', {
 /** Las etiquetas de los topes de C05. */
 export function textosDeUso({ hoy, mes }: UsoIa): { hoy: string; mes: string } {
   return {
-    hoy: `Hoy: ${String(hoy.usadas)} de ${String(hoy.maximo)} preguntas`,
+    hoy: `Hoy: ${String(hoy.usadas)} de ${String(hoy.maximo)} intentos`,
     mes: `Mes: US$ ${dolares.format(mes.gastadoUsd)} de ${String(mes.maximoUsd)}`,
   };
 }
@@ -157,24 +204,39 @@ export const hayPendientes = (lotes: readonly Lote[]) =>
 
 export const CANTIDAD_MAXIMA = 10;
 export const CANTIDAD_MINIMA_CON_TEXTO = 3;
+/** La prueba con un solo texto de lectura por lote, con preguntas de Localizar, Interpretar y Evaluar. */
+const PRUEBA_DE_LECTURA = 'CL';
 
 export interface CamposLote {
   pruebaId?: number | undefined;
   ejeId?: number | undefined;
   contenidoId?: number | undefined;
   cantidad: string;
-  conTexto: boolean;
+}
+
+/**
+ * Lo que el formulario informa del texto, sin pedir nada: si el lote lleva texto lo decide el servidor con la
+ * prueba (texto obligatorio en Competencia Lectora e Historia). En las demás pruebas no se muestra nada.
+ */
+export function avisoDeTexto(prueba: PruebaTemario | undefined): string | null {
+  if (!prueba?.requiereTexto) return null;
+  return prueba.codigo === PRUEBA_DE_LECTURA
+    ? 'Este lote incluye un texto de lectura y sus preguntas.'
+    : 'Este lote incluye textos de fuentes, cada uno con varias de sus preguntas.';
 }
 
 /** El primer problema del formulario, antes de llamar a la API (CU-17 pasos 1 y 1.b). */
-export function errorDelPedido({ contenidoId, cantidad, conTexto }: CamposLote): string | null {
+export function errorDelPedido(
+  { contenidoId, cantidad }: CamposLote,
+  prueba: PruebaTemario | undefined,
+): string | null {
   if (contenidoId === undefined) return 'Elige la prueba, el eje y el contenido.';
   const numero = Number(cantidad);
   if (!Number.isInteger(numero) || numero < 1 || numero > CANTIDAD_MAXIMA) {
     return `La cantidad debe ser de 1 a ${String(CANTIDAD_MAXIMA)} preguntas.`;
   }
-  if (conTexto && numero < CANTIDAD_MINIMA_CON_TEXTO) {
-    return `Con texto de lectura debes pedir al menos ${String(CANTIDAD_MINIMA_CON_TEXTO)} preguntas.`;
+  if (prueba?.codigo === PRUEBA_DE_LECTURA && numero < CANTIDAD_MINIMA_CON_TEXTO) {
+    return `En ${prueba.nombre} el texto de lectura necesita al menos ${String(CANTIDAD_MINIMA_CON_TEXTO)} preguntas.`;
   }
   return null;
 }

@@ -1,8 +1,10 @@
-// Un lote con texto de lectura (HU-18.1 y HU-18.2, CU-17): primero se pide el texto (hasta 3 intentos, cada uno
-// revisado) y después una pregunta por ficha apoyada en él, rotando Localizar, Interpretar y Evaluar. El texto y
-// sus preguntas se guardan juntos al final, en una sola transacción: si el proceso muere antes, no queda un texto
-// huérfano ni preguntas sueltas, y el siguiente turno parte de cero. Lo que sí se anota al instante es el gasto de
-// cada llamada, porque es dinero real y cuenta para el tope mensual.
+// Un lote con texto (HU-18.1 y HU-18.2, CU-17), en grupos: Competencia Lectora lleva un solo texto con todas las
+// preguntas del lote; Historia divide el lote en textos de hasta max_preguntas_por_texto_hcs preguntas (un lote
+// de 10 queda en 4, 3 y 3), como los textos ya importados. En cada grupo se pide el texto (hasta 3 intentos, cada
+// uno revisado) y después una pregunta por ficha apoyada en él. El texto y sus preguntas se guardan juntos al
+// cerrar el grupo, en una sola transacción: si el proceso muere antes, no queda un texto huérfano ni preguntas
+// sueltas, y solo se pierde el grupo en curso. Lo que sí se anota al instante es el gasto de cada llamada,
+// porque es dinero real y cuenta para el tope mensual.
 import type { ResultadoGeneracion } from '../../adaptadores/ia/proveedor.js';
 import { claseDeError, registro } from '../../comun/registro.js';
 import type { PropuestaDeIa } from '../preguntas/index.js';
@@ -25,17 +27,20 @@ import {
 import type {
   DependenciasProcesador,
   FallaDeLaIa,
+  ResultadoDeRespuesta,
   TextoGenerado,
   Turno,
 } from './generador.procesador.tipos.js';
 import { recorrerFichas, type Registrador } from './generador.tandas.js';
-import { revisarTexto, tipoDeTextoDe } from './generador.texto.js';
-import { motivoParaParar, pedirTexto } from './generador.turno.js';
+import { limitesDeTexto, revisarTexto, textoPorGrupos, tipoDeTextoDe } from './generador.texto.js';
+import { fichasQueFaltan, motivoParaParar, pedirTexto } from './generador.turno.js';
 
-/** Intentos para conseguir un texto que pase la revisión antes de rendirse con el lote. */
+/** Intentos para conseguir un texto que pase la revisión antes de rendirse con el grupo. */
 export const INTENTOS_DE_TEXTO = 3;
+/** Preguntas por texto de Historia si el parámetro max_preguntas_por_texto_hcs falta o no es válido. */
+export const PREGUNTAS_POR_TEXTO_POR_DEFECTO = 4;
 
-/** Lo que el lote lleva en memoria hasta guardar todo junto al final. */
+/** Lo que el grupo lleva en memoria hasta guardarlo junto al cerrarlo; los motivos son los de todo el lote. */
 interface Acumulado {
   propuestas: PropuestaDeIa[];
   descartadas: number;
@@ -60,7 +65,7 @@ function aceptarTexto(
 ): TextoGenerado | null {
   const texto = resultado.texto;
   const problemas = texto
-    ? revisarTexto(texto)
+    ? revisarTexto(texto, limitesDeTexto(turno.contenido.prueba.codigo))
     : [{ motivo: 'texto_invalido' as const, detalle: 'La IA no devolvió ningún texto.' }];
   if (texto && problemas.length === 0) {
     return { ...texto, tipo: tipoDeTextoDe(turno.contenido.eje.nombre) };
@@ -108,23 +113,24 @@ function registradorAcumulado(
       if (!falla.saldoAgotado) acum.descartadas += 1;
       return Promise.resolve(cierreTrasFalla(turno, falla));
     },
-    async respuesta(ficha: Ficha, resultado: ResultadoGeneracion) {
+    async respuesta(ficha: Ficha, resultado: ResultadoGeneracion): Promise<ResultadoDeRespuesta> {
       turno.fallasSeguidas = 0;
       await anotarGasto(d, turno, resultado);
       const problemas = revisar(turno, ficha, resultado);
       if (problemas.length > 0) {
         acum.descartadas += 1;
         acum.motivos = anotarDescarte(acum.motivos, problemas, ficha);
-        return;
+        return { valida: false, motivo: problemas[0]!.motivo };
       }
       const propuesta = resultado.preguntas[0]!;
       acum.propuestas.push(guardableDe(d, turno, propuesta));
       turno.existentes.push(propuesta.enunciado);
+      return { valida: true };
     },
   };
 }
 
-/** Guarda el texto con sus preguntas y los conteos del lote en una sola transacción. */
+/** Guarda el texto con sus preguntas y los conteos del grupo en una sola transacción. */
 async function guardarTodo(
   d: DependenciasProcesador,
   turno: Turno,
@@ -160,14 +166,18 @@ async function guardarTodo(
   });
 }
 
-/** Si no se pudo guardar el texto con sus preguntas, el lote se cierra sin ellas: no se reintenta pagando de nuevo. */
-async function guardarTodoOCerrarSinEllas(
+/**
+ * Si no se pudo guardar el texto con sus preguntas, se anotan sin ellas y el lote no sigue: no se reintenta
+ * pagando de nuevo. Devuelve si se guardó. Deja el acumulado vacío para el grupo siguiente.
+ */
+async function guardarGrupo(
   d: DependenciasProcesador,
   turno: Turno,
   acum: Acumulado,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await guardarTodo(d, turno, acum);
+    return true;
   } catch (error) {
     registro.error('No se pudo guardar un texto de la IA con sus preguntas', {
       loteId: turno.lote.id,
@@ -178,7 +188,51 @@ async function guardarTodoOCerrarSinEllas(
       descartadas: acum.propuestas.length + acum.descartadas,
       motivos: anotarFalla(acum.motivos, 'ERROR_AL_GUARDAR'),
     });
+    return false;
+  } finally {
+    acum.propuestas = [];
+    acum.descartadas = 0;
+    delete turno.texto;
   }
+}
+
+/** Preguntas por texto: todas en Competencia Lectora; en Historia, max_preguntas_por_texto_hcs. */
+async function preguntasPorTexto(d: DependenciasProcesador, turno: Turno): Promise<number> {
+  if (!textoPorGrupos(turno.contenido.prueba.codigo)) return Number.POSITIVE_INFINITY;
+  try {
+    const valor = await d.administracion.obtenerParametroEntero('max_preguntas_por_texto_hcs');
+    return valor >= 1 ? valor : PREGUNTAS_POR_TEXTO_POR_DEFECTO;
+  } catch {
+    return PREGUNTAS_POR_TEXTO_POR_DEFECTO;
+  }
+}
+
+/** El tamaño del próximo grupo: los que faltan repartidos parejo en textos de hasta `porTexto` (10 y 4: 4, 3, 3). */
+export function tamanoDelGrupo(faltan: number, porTexto: number): number {
+  const textos = Math.max(Math.ceil(faltan / porTexto), 1);
+  return Math.ceil(faltan / textos);
+}
+
+/**
+ * Un grupo: su texto y sus preguntas. En Historia, si el texto no pasa la revisión, sus puestos cuentan como
+ * descartados y el lote sigue con otro grupo y otro texto mientras queden intentos; en Competencia Lectora el
+ * lote no puede seguir sin su único texto.
+ */
+async function trabajarGrupo(
+  d: DependenciasProcesador,
+  turno: Turno,
+  acum: Acumulado,
+  grupo: Ficha[],
+): Promise<CierreDeLote> {
+  const texto = await obtenerTexto(d, turno, acum);
+  if (typeof texto !== 'string') {
+    turno.texto = texto;
+    return recorrerFichas(d, turno, registradorAcumulado(d, turno, acum), grupo);
+  }
+  if (texto !== 'texto_invalido' || !textoPorGrupos(turno.contenido.prueba.codigo)) return texto;
+  acum.descartadas += grupo.length;
+  turno.intentosHechos += grupo.length;
+  return 'completo';
 }
 
 export async function trabajarConTexto(
@@ -190,14 +244,13 @@ export async function trabajarConTexto(
     descartadas: 0,
     motivos: leerMotivos(turno.lote.motivosDescarte),
   };
-  const texto = await obtenerTexto(d, turno, acum);
-  let cierre: CierreDeLote;
-  if (typeof texto === 'string') {
-    cierre = texto;
-  } else {
-    turno.texto = texto;
-    cierre = await recorrerFichas(d, turno, registradorAcumulado(d, turno, acum));
+  const porTexto = await preguntasPorTexto(d, turno);
+  for (;;) {
+    const pendientes = fichasQueFaltan(d, turno);
+    if (pendientes.length === 0) return 'completo';
+    const grupo = pendientes.slice(0, tamanoDelGrupo(pendientes.length, porTexto));
+    const cierre = await trabajarGrupo(d, turno, acum, grupo);
+    const guardado = await guardarGrupo(d, turno, acum);
+    if (cierre !== 'completo' || !guardado) return cierre;
   }
-  await guardarTodoOCerrarSinEllas(d, turno, acum);
-  return cierre;
 }

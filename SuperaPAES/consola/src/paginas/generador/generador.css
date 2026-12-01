@@ -20,7 +20,17 @@
   list-style: none;
 }
 
-.generador__topes li {
+.generador__cuotas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.generador__topes li,
+.generador__cuotas li {
   padding: 0.25rem 0.75rem;
   border: 1px solid var(--borde);
   border-radius: var(--r-chico);
@@ -62,6 +72,27 @@
 .generador__motivos {
   margin: 0;
   padding-left: 1.25rem;
+}
+
+.generador__incompleto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.generador__incompleto p {
+  margin: 0;
+}
+
+.generador__descartes {
+  margin-top: 1rem;
+}
+
+.generador__descartes summary {
+  cursor: pointer;
+  font-weight: 600;
 }
 
 .generador__lotes {

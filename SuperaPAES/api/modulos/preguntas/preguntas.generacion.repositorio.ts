@@ -118,12 +118,27 @@ export interface LecturasParaGenerar {
   guardarTextoDeIa(texto: TextoDeIa, tx: Ejecutor): Promise<string>;
   /** HU-17.3: las preguntas guardadas de un lote. */
   preguntasDeLote(loteId: string): Promise<PreguntaDeLote[]>;
+  /** RN-09: cuántas preguntas guardadas tiene el lote por código de dificultad (las cuotas ya cubiertas). */
+  validasPorDificultadDeLote(loteId: string, tx?: Ejecutor): Promise<Record<string, number>>;
 }
 
 /** Las preguntas guardadas de un lote (HU-17.3). */
 async function leerPreguntasDeLote(bd: Ejecutor, loteId: string): Promise<PreguntaDeLote[]> {
   const { rows } = await bd.query<PreguntaDeLote>(PREGUNTAS_DE_LOTE, [loteId]);
   return rows;
+}
+
+/** Preguntas guardadas del lote por código de dificultad sugerida (las que ya cubren su cuota, RN-09). */
+async function contarPorDificultad(bd: Ejecutor, loteId: string): Promise<Record<string, number>> {
+  const { rows } = await bd.query<{ codigo: string; n: number }>(
+    `SELECT d.codigo, COUNT(*)::int AS n
+       FROM contenido.pregunta p
+       JOIN contenido.dificultad d ON d.id = p.dificultad_sugerida_id
+      WHERE p.lote_id = $1
+      GROUP BY d.codigo`,
+    [loteId],
+  );
+  return Object.fromEntries(rows.map((fila) => [fila.codigo, fila.n]));
 }
 
 export function crearPreguntasGeneracionRepositorio(bd: Ejecutor) {
@@ -144,6 +159,9 @@ export function crearPreguntasGeneracionRepositorio(bd: Ejecutor) {
     },
 
     preguntasDeLote: (loteId: string) => leerPreguntasDeLote(bd, loteId),
+
+    validasPorDificultadDeLote: (loteId: string, tx: Ejecutor = bd) =>
+      contarPorDificultad(tx, loteId),
 
     /** Los enunciados del contenido en cualquier estado, también rechazadas y retiradas. */
     async enunciadosDelContenido(contenidoId: number, tx: Ejecutor = bd): Promise<string[]> {

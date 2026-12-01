@@ -1,7 +1,7 @@
 // HU-16.2, HU-17.1 y HU-17.2, CU-17 pasos 3 a 6, contra PostgreSQL real y con un proveedor de IA falso: el
-// worker toma el lote pendiente, llama a la IA una vez por pregunta, revisa cada propuesta y guarda las válidas
-// como borrador de origen IA, con el costo calculado por proveedor. Anota por qué descarta y cierra el lote como
-// completado si alguna pregunta fue válida y fallido si ninguna.
+// worker llama a la IA una vez por pregunta, revisa cada propuesta y guarda las válidas como borrador de origen IA,
+// con el costo por proveedor. Anota por qué descarta, repone cada descarte hasta completar el lote o agotar el
+// tope de intentos, y cierra como completado si alguna pregunta fue válida y fallido si ninguna.
 import { describe, expect, it, vi } from 'vitest';
 import type { SolicitudGeneracion } from '../adaptadores/ia/proveedor.js';
 import { ErrorIANoDisponible, ErrorIASaldoAgotado } from '../comun/errores.js';
@@ -182,20 +182,21 @@ describe.skipIf(!urlBase)('el worker procesa un lote con PostgreSQL (CU-17)', ()
   });
 
   describe('revisión de cada propuesta', () => {
-    it('descarta la que no pasa la revisión y anota la regla que la descartó', async () => {
+    it('descarta la que no pasa la revisión, anota la regla y repone el puesto hasta completar el lote', async () => {
       const id = await pedir(4);
       ia.encolar(conCambios({ resolucion: 'Entonces $x = 9$.' }));
 
       await g.trabajador().procesarPendientes();
 
+      expect(ia.generarPreguntas).toHaveBeenCalledTimes(5);
       const fila = await g.filaDeLote(id);
-      expect(fila).toMatchObject({ estado: 'completado', validas: 3, descartadas: 1 });
+      expect(fila).toMatchObject({ estado: 'completado', validas: 4, descartadas: 1 });
       expect(fila['motivos_descarte']).toMatchObject({
         porMotivo: { clave_incoherente: 1 },
         reglas: { clave_incoherente: 1 },
         cierre: 'completo',
       });
-      expect(await preguntasDelLote(id)).toHaveLength(3);
+      expect(await preguntasDelLote(id)).toHaveLength(4);
     });
 
     it('no guarda un enunciado repetido, ni siquiera de una pregunta ya rechazada o retirada', async () => {
@@ -216,7 +217,7 @@ describe.skipIf(!urlBase)('el worker procesa un lote con PostgreSQL (CU-17)', ()
       await g.trabajador().procesarPendientes();
 
       const fila = await g.filaDeLote(id);
-      expect(fila).toMatchObject({ validas: 1, descartadas: 1 });
+      expect(fila).toMatchObject({ validas: 2, descartadas: 1 });
       expect(fila['motivos_descarte']).toMatchObject({ porMotivo: { enunciado_duplicado: 1 } });
     });
 
@@ -229,31 +230,19 @@ describe.skipIf(!urlBase)('el worker procesa un lote con PostgreSQL (CU-17)', ()
 
       await g.trabajador().procesarPendientes();
 
-      expect(await g.filaDeLote(id)).toMatchObject({ validas: 2, descartadas: 1 });
-    });
-
-    it('si todas son inválidas, el lote queda fallido con el detalle del descarte', async () => {
-      const id = await pedir(3);
-      const mala = conCambios({ habilidad: 'XX' });
-      ia.encolar(mala, mala, mala);
-
-      await g.trabajador().procesarPendientes();
-
-      const fila = await g.filaDeLote(id);
-      expect(fila).toMatchObject({ estado: 'fallido', validas: 0, descartadas: 3 });
-      expect(fila['motivos_descarte']).toMatchObject({ porMotivo: { habilidad_invalida: 3 } });
+      expect(await g.filaDeLote(id)).toMatchObject({ validas: 3, descartadas: 1 });
     });
   });
 
   describe('cuando la IA falla', () => {
-    it('una falla suelta se anota y el lote sigue con lo que tenga: completado (decisión sobre el DAS 4.a)', async () => {
+    it('una falla suelta se anota, cuenta como intento y su puesto se repone: el lote se completa', async () => {
       const id = await pedir(4);
       ia.encolar(new ErrorIANoDisponible());
 
       await g.trabajador().procesarPendientes();
 
       const fila = await g.filaDeLote(id);
-      expect(fila).toMatchObject({ estado: 'completado', validas: 3, descartadas: 1 });
+      expect(fila).toMatchObject({ estado: 'completado', validas: 4, descartadas: 1 });
       expect(fila['motivos_descarte']).toMatchObject({ fallas: { IA_NO_DISPONIBLE: 1 } });
     });
 
@@ -338,7 +327,7 @@ describe.skipIf(!urlBase)('el worker procesa un lote con PostgreSQL (CU-17)', ()
     const lote = await g.leerLote(sesion, creado.body.data.id as number);
 
     expect(lote.status).toBe(200);
-    expect(lote.body.data).toMatchObject({ estado: 'completado', validas: 1, descartadas: 1 });
+    expect(lote.body.data).toMatchObject({ estado: 'completado', validas: 2, descartadas: 1 });
     const salida = JSON.stringify({ lote: lote.body, logs: registrados.mock.calls });
     expect(salida).not.toContain(canario);
     expect(salida).not.toContain('Subtema pedido');

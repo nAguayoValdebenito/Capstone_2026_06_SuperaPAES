@@ -74,7 +74,7 @@ export function revisarDecisionBanco(
   const habilidad = contenido.prueba.habilidades.find((h) => h.codigo === decision.habilidad);
   if (!habilidad) throw new Error('Falta una habilidad oficial de la prueba.');
   if (contenido.prueba.requiereTexto)
-    throw new Error('Falta separar y revisar el texto de lectura de CL.');
+    throw new Error(`Falta separar y revisar el texto de lectura de ${contenido.prueba.nombre}.`);
   if (!contenido.prueba.tiposPregunta.includes('seleccion_multiple'))
     throw new Error('La prueba no admite selección múltiple.');
   const original = decision.eliminarAlternativa

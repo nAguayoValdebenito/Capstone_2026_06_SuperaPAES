@@ -19,6 +19,8 @@ const lote: Lote = {
   validas: 3,
   descartadas: 2,
   procesadas: 5,
+  cuotas: { facil: 1, media: 3, dificil: 1 },
+  topeIntentos: 10,
   modelo: 'modelo-de-prueba',
   motivos: { porMotivo: { enunciado_duplicado: 2 } },
   creadoEn: '2026-11-04T12:00:00.000Z',
@@ -51,11 +53,14 @@ function estado(lotes: Lote[]): ReturnType<typeof useGenerador> {
         descartes: [
           { orden: 2, habilidad: 'Evaluar', dificultad: 'dificil', motivo: 'sin_tildes' },
         ],
+        cuotas: { facil: 1, media: 3, dificil: 1 },
+        validasPorDificultad: { facil: 1, media: 2, dificil: 0 },
       },
     },
     elegir: vi.fn(),
     irAPagina: vi.fn(),
     pedir: vi.fn().mockResolvedValue(undefined),
+    pedirLoQueFalta: vi.fn().mockResolvedValue(undefined),
     enviando: false,
     error: null,
   };
@@ -104,19 +109,45 @@ describe('Generador C05', () => {
       'El enunciado ya estaba en el banco o en el lote',
       'Ver en el banco de preguntas',
       'Lotes anteriores',
-      'Hoy: 40 de 100 preguntas',
+      'Hoy: 40 de 100 intentos',
+      'Válidas 3 de 5 · Intentos 5 de 10',
       'Mes: US$ 3,20 de 10',
       'Selección múltiple',
       '¿Qué dice?',
       'Borrador creado',
-      'Pregunta 2',
+      'Intentos descartados y repuestos: 1',
+      'Intento 2',
       'Difícil',
-      'Descartada: El texto venía sin tildes',
+      'El texto venía sin tildes',
     ]) {
       expect(html).toContain(texto);
     }
+    // El texto lo decide la prueba: no hay casilla, y en Matemática no se dice nada de textos.
+    expect(html).not.toContain('type="checkbox"');
+    expect(html).not.toContain('Este lote incluye');
     expect(html).toContain('/banco?prueba=2&amp;eje=11&amp;contenido=110');
     expect(html).toContain('href="/banco/7"');
+  });
+
+  it('RN-09: muestra las válidas de cada dificultad frente a su cuota', () => {
+    const html = dibujar().replace(/<!-- -->/gu, '');
+    expect(html).toContain('Fácil: <strong>1</strong> de 1');
+    expect(html).toContain('Media: <strong>2</strong> de 3');
+    expect(html).toContain('Difícil: <strong>0</strong> de 1');
+  });
+
+  it('HU-17.4: un lote incompleto ofrece generar las que faltan; uno completo no', () => {
+    expect(dibujar()).toContain('Generar las que faltan');
+
+    const completo: Lote = { ...lote, validas: 5, descartadas: 0 };
+    vi.mocked(useGenerador).mockReturnValue(estado([completo]));
+    expect(dibujar()).not.toContain('Generar las que faltan');
+  });
+
+  it('explica el cierre con las válidas al agotarse los intentos', () => {
+    const agotado: Lote = { ...lote, motivos: { cierre: 'intentos_agotados' } };
+    vi.mocked(useGenerador).mockReturnValue(estado([agotado]));
+    expect(dibujar()).toContain('El lote cerró con las válidas porque se agotaron los intentos.');
   });
 
   it('muestra el avance mientras el lote está en proceso', () => {
@@ -127,6 +158,7 @@ describe('Generador C05', () => {
 
     expect(html).toContain('En proceso');
     expect(html).toContain('<progress');
+    expect(html).not.toContain('Generar las que faltan');
   });
 
   it('sin válidas no ofrece ir al banco, y explica por qué falló', () => {

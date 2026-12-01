@@ -33,6 +33,13 @@ export function crearRutasAdminGenerador(servicio: GeneradorServicio): Router {
     validar({ parametros: esquemaIdLote }),
     controlador.obtenerLote,
   );
+  // HU-17.4: un lote nuevo con las preguntas que le faltaron a un lote incompleto, por dificultad (RN-09).
+  router.post(
+    '/lotes/:id/faltantes',
+    exigirRol('admin'),
+    validar({ parametros: esquemaIdLote }),
+    controlador.crearLoteFaltante,
+  );
   // HU-17.3: las preguntas guardadas del lote y cada descarte con su motivo.
   router.get(
     '/lotes/:id/resultado',

@@ -70,7 +70,17 @@ const EDITABLES: Record<string, Omit<ReglaConfiguracion, 'editable' | 'tipo'>> =
     unidad: 'preguntas',
     regla: 'CU-17',
   },
-  tope_diario_ia: { nombre: 'Tope diario de generación', unidad: 'preguntas', regla: 'RNF-03' },
+  tope_diario_ia: { nombre: 'Tope diario de generación', unidad: 'intentos', regla: 'RNF-03' },
+  factor_intentos_lote: {
+    nombre: 'Intentos por pregunta de un lote de IA',
+    unidad: 'intentos por pregunta',
+    regla: 'CU-17',
+  },
+  max_preguntas_por_texto_hcs: {
+    nombre: 'Preguntas por texto de Historia',
+    unidad: 'preguntas',
+    regla: 'HU-18',
+  },
   tope_mensual_ia_usd: { nombre: 'Tope mensual de gasto en IA', unidad: 'US$', regla: 'RNF-03' },
   plazo_derechos_dias: {
     nombre: 'Plazo de solicitudes de datos',
@@ -106,13 +116,15 @@ const SOLO_LECTURA: Record<string, Omit<ReglaConfiguracion, 'editable' | 'tipo'>
   concurrencia_ia: { nombre: 'Concurrencia de IA', unidad: 'preguntas', regla: 'CU-17' },
 };
 
+const DECIMALES = new Set(['tope_mensual_ia_usd', 'factor_intentos_lote']);
+
 export function reglaConfiguracion(clave: string): ReglaConfiguracion | null {
   const editable = EDITABLES[clave];
   if (editable)
     return {
       ...editable,
       editable: true,
-      tipo: clave === 'tope_mensual_ia_usd' ? 'decimal' : 'entero',
+      tipo: DECIMALES.has(clave) ? 'decimal' : 'entero',
     };
   const lectura = SOLO_LECTURA[clave];
   if (lectura)
@@ -142,13 +154,21 @@ function validarCapacidadDocente(clave: string, valor: number): void {
     valorInvalido(`El límite debe estar entre 1 y ${String(maximo)}.`);
 }
 
+/** Parámetros con un mínimo propio en lugar de «mayor que cero». */
+const MINIMOS: Record<string, { minimo: number; mensaje: string }> = {
+  // 0 es válido: con cualquier «No» la pregunta no se puede aprobar.
+  max_no_para_aprobar: { minimo: 0, mensaje: 'El valor no puede ser negativo.' },
+  // Con menos de un intento por pregunta el lote no podría completarse nunca.
+  factor_intentos_lote: { minimo: 1, mensaje: 'El factor debe ser 1 o mayor.' },
+};
+
 function validarLimite(clave: string, regla: ReglaConfiguracion, valor: number): void {
   validarCapacidadDocente(clave, valor);
+  const minimo = MINIMOS[clave];
   if (clave === 'umbral_eje_debil') {
     if (valor < 0 || valor > 100) valorInvalido('El porcentaje debe estar entre 0 y 100.');
-  } else if (clave === 'max_no_para_aprobar') {
-    // 0 es válido: con cualquier «No» la pregunta no se puede aprobar.
-    if (valor < 0) valorInvalido('El valor no puede ser negativo.');
+  } else if (minimo) {
+    if (valor < minimo.minimo) valorInvalido(minimo.mensaje);
   } else if (valor <= 0) valorInvalido('El valor debe ser mayor que cero.');
   if (regla.tipo === 'decimal' && !/^\d+(\.\d{1,2})?$/.test(String(valor))) {
     valorInvalido('Usa como máximo dos decimales.');

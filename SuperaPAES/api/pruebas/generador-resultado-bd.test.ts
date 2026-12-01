@@ -37,7 +37,8 @@ describe.skipIf(!urlBase)('consultas del generador con PostgreSQL (C05)', () => 
     const respuesta = await leerResultado(sesion, creado.body.data.id);
 
     expect(respuesta.status).toBe(200);
-    expect(respuesta.body.data.preguntas).toHaveLength(1);
+    // El descarte se repuso: el lote entrega las 2 pedidas y el descarte queda en el detalle.
+    expect(respuesta.body.data.preguntas).toHaveLength(2);
     expect(respuesta.body.data.preguntas[0]).toMatchObject({
       id: expect.anything() as unknown,
       habilidad: expect.any(String) as unknown,
@@ -46,6 +47,9 @@ describe.skipIf(!urlBase)('consultas del generador con PostgreSQL (C05)', () => 
     expect(respuesta.body.data.descartes).toEqual([
       expect.objectContaining({ orden: 2, motivo: 'habilidad_invalida' }),
     ]);
+    // RN-09: lo pedido y lo entregado por dificultad (2 preguntas con 30/45/25: 1 fácil y 1 media).
+    expect(respuesta.body.data.cuotas).toEqual({ facil: 1, media: 1, dificil: 0 });
+    expect(respuesta.body.data.validasPorDificultad).toEqual({ facil: 1, media: 1, dificil: 0 });
     expect(JSON.stringify(respuesta.body)).not.toContain(CANARIO);
   });
 

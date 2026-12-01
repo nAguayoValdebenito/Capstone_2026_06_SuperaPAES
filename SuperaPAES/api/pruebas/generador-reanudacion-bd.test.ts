@@ -26,6 +26,19 @@ describe.skipIf(!urlBase)('reanudación, candado y plazo del lote con PostgreSQL
     return respuesta.body.data.id as number;
   }
 
+  /** Las preguntas guardadas del lote por dificultad: deben coincidir con sus cuotas (RN-09). */
+  const dificultadesDelLote = async (id: number) =>
+    Object.fromEntries(
+      (
+        await entorno.bd.query<{ codigo: string; n: number }>(
+          `SELECT d.codigo, COUNT(*)::int AS n FROM contenido.pregunta p
+             JOIN contenido.dificultad d ON d.id = p.dificultad_sugerida_id
+            WHERE p.lote_id = $1 GROUP BY d.codigo`,
+          [id],
+        )
+      ).rows.map((fila) => [fila.codigo, fila.n]),
+    );
+
   const enunciadosDelLote = async (id: number) =>
     (
       await entorno.bd.query<{ enunciado: string }>(
@@ -66,7 +79,7 @@ describe.skipIf(!urlBase)('reanudación, candado y plazo del lote con PostgreSQL
       expect(new Set(enunciados).size).toBe(5);
     });
 
-    it('lo que ya se descartó también cuenta como hecho: no se vuelve a pedir', async () => {
+    it('lo descartado se repone: el turno siguiente completa las cuotas sin repetir lo guardado', async () => {
       const id = await pedir(4);
       ia.encolar(
         (s, n) => ({ ...resultadoValido(s, n), preguntas: [] }),
@@ -80,12 +93,14 @@ describe.skipIf(!urlBase)('reanudación, candado y plazo del lote con PostgreSQL
 
       await g.trabajador().procesarPendientes();
 
-      expect(ia.generarPreguntas.mock.calls.length - llamadasAntes).toBe(2);
+      // Faltan 3 válidas: se piden 3, no 2 (el descarte no cuenta como pregunta entregada).
+      expect(ia.generarPreguntas.mock.calls.length - llamadasAntes).toBe(3);
       expect(await g.filaDeLote(id)).toMatchObject({
         estado: 'completado',
-        validas: 3,
+        validas: 4,
         descartadas: 1,
       });
+      expect(await dificultadesDelLote(id)).toEqual({ facil: 1, media: 2, dificil: 1 });
     });
   });
 
@@ -143,7 +158,7 @@ describe.skipIf(!urlBase)('reanudación, candado y plazo del lote con PostgreSQL
   });
 
   describe('plazo máximo del turno', () => {
-    it('al vencer cierra el lote con lo que tenga, como completado si hay válidas', async () => {
+    it('al vencer, un lote sin texto queda pendiente con lo hecho y el turno siguiente lo termina', async () => {
       const id = await pedir(5);
       ia.encolar(
         (s, n) => resultadoValido(s, n),
@@ -153,12 +168,17 @@ describe.skipIf(!urlBase)('reanudación, candado y plazo del lote con PostgreSQL
         },
       );
 
-      await g.trabajador().procesarPendientes();
+      expect(await g.trabajador().procesarPendientes()).toBe(0);
 
       expect(ia.generarPreguntas).toHaveBeenCalledTimes(2);
+      expect(await g.filaDeLote(id)).toMatchObject({ estado: 'pendiente', validas: 2 });
+
+      expect(await g.trabajador().procesarPendientes()).toBe(1);
+
+      expect(ia.generarPreguntas).toHaveBeenCalledTimes(5);
       const fila = await g.filaDeLote(id);
-      expect(fila).toMatchObject({ estado: 'completado', validas: 2 });
-      expect(fila['motivos_descarte']).toMatchObject({ cierre: 'plazo' });
+      expect(fila).toMatchObject({ estado: 'completado', validas: 5, descartadas: 0 });
+      expect(fila['motivos_descarte']).toMatchObject({ cierre: 'completo' });
     });
 
     it('el plazo es de cada turno: tras una caída, el lote tiene plazo nuevo', async () => {

@@ -31,7 +31,7 @@ export function prepararGenerador(prefijo: string) {
   const entorno = usarBaseDeSesiones(prefijo);
   const ia = crearIaFalsa();
   let app: Express;
-  const contenidos = { m1: 0, cl: 0, m2: 0 };
+  const contenidos = { m1: 0, cl: 0, m2: 0, hcs: 0 };
 
   beforeAll(async () => {
     await ejecutarSemillas(entorno.bd, path.join(import.meta.dirname, '../db/semillas'));
@@ -43,6 +43,7 @@ export function prepararGenerador(prefijo: string) {
       if (fila.codigo === 'M1') contenidos.m1 = fila.id;
       if (fila.codigo === 'CL') contenidos.cl = fila.id;
       if (fila.codigo === 'M2') contenidos.m2 = fila.id;
+      if (fila.codigo === 'HCS') contenidos.hcs = fila.id;
     }
     const base = crearDependenciasDePrueba();
     app = entorno.crearAppCon({ proveedores: { ...base.proveedores, ia: ia.proveedor } });

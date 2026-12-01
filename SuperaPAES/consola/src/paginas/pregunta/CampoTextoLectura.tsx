@@ -1,4 +1,4 @@
-// Texto de lectura de una pregunta de Competencia Lectora (C03, HU-12.2 y HU-12.3, RN-08): elegir uno
+// Texto de una pregunta de Competencia Lectora o de Historia (C03, HU-12.2 y HU-12.3, RN-08): elegir uno
 // guardado (con búsqueda por título) o escribir uno nuevo, y el orden de la pregunta en el texto.
 import { useState } from 'react';
 import { Selector } from '../../componentes/Selector';

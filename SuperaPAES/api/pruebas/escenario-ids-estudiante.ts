@@ -246,9 +246,11 @@ const lote = {
   contenidoId: 12,
   cantidad: 5,
   conTexto: false,
+  cuotas: { facil: 2, media: 2, dificil: 1 },
   validas: 0,
   descartadas: 0,
   procesadas: 0,
+  topeIntentos: 10,
   modelo: 'modelo',
   versionInstrucciones: '1.0',
   tokensUsados: null,
@@ -260,6 +262,7 @@ const lote = {
 /** Las rutas de lotes del servicio del generador (HU-16.2): responden lo mismo. */
 export const generadorDePrueba = {
   crearLote: vi.fn(() => Promise.resolve({ lote, creado: true })),
+  crearLoteFaltante: vi.fn(() => Promise.resolve({ lote, creado: true })),
   obtenerLote: vi.fn(() => Promise.resolve(lote)),
   resultadoDeLote: vi.fn(() =>
     Promise.resolve({
@@ -267,6 +270,8 @@ export const generadorDePrueba = {
         { id: '7', enunciado: 'x', habilidad: 'y', dificultadSugerida: null, estado: 'Borrador' },
       ],
       descartes: [],
+      cuotas: { facil: 2, media: 2, dificil: 1 },
+      validasPorDificultad: { facil: 0, media: 0, dificil: 0 },
     }),
   ),
   listarLotes: vi.fn(() =>

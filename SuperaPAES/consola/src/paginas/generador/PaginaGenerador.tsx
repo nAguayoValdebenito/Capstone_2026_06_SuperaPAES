@@ -20,21 +20,27 @@ function TopesDeLaIa({ uso }: { uso: UsoIa }) {
   );
 }
 
+function Encabezado({ uso }: { uso: UsoIa | null }) {
+  return (
+    <div className="generador__encabezado">
+      <p className="pagina__aviso">
+        Pide un lote de preguntas de un contenido. Las válidas quedan como borrador con dificultad
+        sugerida.
+      </p>
+      {uso && <TopesDeLaIa uso={uso} />}
+    </div>
+  );
+}
+
 export function PaginaGenerador() {
   const estado = useGenerador();
   const { temario, lotes, lote, uso, resultado } = estado;
-  const { elegir, irAPagina, pedir, enviando, error } = estado;
+  const { elegir, irAPagina, pedir, pedirLoQueFalta, enviando, error } = estado;
   const mezcla = useMezclaPedida();
   return (
     <section className="pagina pagina--ancha generador">
       <h1>Generador IA</h1>
-      <div className="generador__encabezado">
-        <p className="pagina__aviso">
-          Pide un lote de preguntas de un contenido. Las válidas quedan como borrador con dificultad
-          sugerida.
-        </p>
-        {uso && <TopesDeLaIa uso={uso} />}
-      </div>
+      <Encabezado uso={uso} />
       <SegunCarga carga={temario} cargando="Cargando el temario…">
         {({ pruebas }) => (
           <>
@@ -46,7 +52,13 @@ export function PaginaGenerador() {
                 mezcla={mezcla}
                 alPedir={(pedido) => void pedir(pedido)}
               />
-              <DetalleLote lote={lote} resultado={resultado} pruebas={pruebas} />
+              <DetalleLote
+                lote={lote}
+                resultado={resultado}
+                pruebas={pruebas}
+                enviando={enviando}
+                alPedirFaltantes={(loteId) => void pedirLoQueFalta(loteId)}
+              />
             </div>
             {lote?.conTexto && lote.estado !== 'pendiente' && lote.validas > 0 && (
               <TextosDelLote key={lote.id} loteId={lote.id} pruebas={pruebas} />
