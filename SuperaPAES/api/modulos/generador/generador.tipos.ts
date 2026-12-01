@@ -3,15 +3,19 @@ import type { Cuotas } from './generador.fichas.js';
 
 export type EstadoLote = 'pendiente' | 'completado' | 'fallido';
 
-/** El pedido que llega por HTTP ya validado: contenido, cantidad (hasta max_preguntas_lote) y si lleva texto. */
+/**
+ * El pedido que llega por HTTP ya validado: contenido y cantidad (hasta max_preguntas_lote). Si lleva texto no
+ * lo dice el pedido: lo decide la prueba del contenido (contenido.prueba.texto_obligatorio).
+ */
 export interface DatosNuevoLoteHttp {
   contenidoId: number;
   cantidad: number;
-  conTexto: boolean;
 }
 
 /** Lo que se guarda al crear un lote. */
 export interface DatosNuevoLote extends DatosNuevoLoteHttp {
+  /** HU-18: con texto y sus preguntas, porque la prueba del contenido lo exige. */
+  conTexto: boolean;
   /** RN-09: las preguntas por dificultad, según la mezcla vigente al crearlo; no cambian después. */
   cuotas: Cuotas;
   solicitanteId: string;

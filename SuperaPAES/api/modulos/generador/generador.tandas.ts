@@ -63,15 +63,17 @@ async function correrTanda(
 }
 
 /**
- * Pide una pregunta por cada puesto que falta y repone los que no quedan válidos, parando al completar las
- * cuotas o ante el tope de intentos, el plazo, los topes de gasto o las fallas de la IA.
+ * Pide una pregunta por cada puesto que falta (o por cada ficha de `fichas`, el grupo de un texto de Historia) y
+ * repone los que no quedan válidos, parando al completarlos o ante el tope de intentos, el plazo, los topes de
+ * gasto o las fallas de la IA.
  */
 export async function recorrerFichas(
   d: DependenciasProcesador,
   turno: Turno,
   registrador: Registrador,
+  fichas: Ficha[] = fichasQueFaltan(d, turno),
 ): Promise<CierreDeLote> {
-  let cola = fichasQueFaltan(d, turno);
+  let cola = fichas;
   while (cola.length > 0) {
     const parar = await motivoParaParar(d, turno);
     if (parar) return parar;

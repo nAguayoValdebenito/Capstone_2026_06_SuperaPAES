@@ -171,8 +171,12 @@ const REGLA_RESOLUCION_CONCEPTUAL =
 const REGLA_SOLO_EL_TEXTO =
   '2. Antes de las alternativas, escribe en "resolucion" el razonamiento breve y definitivo que lleva a la respuesta correcta, apoyándote en una parte concreta del texto. La pregunta debe poder responderse solo con el texto, sin conocimientos externos, y no debe inventar datos que el texto no contiene.';
 
+const REGLA_CON_FUENTE =
+  '2. Antes de las alternativas, escribe en "resolucion" el razonamiento breve y definitivo que lleva a la respuesta correcta, apoyándote en una parte concreta de la fuente y, si hace falta, en el contenido del temario. La pregunta debe necesitar la fuente para responderse y no debe inventar datos que la fuente no contiene.';
+
 function reglaDeResolucion(d: DatosInstruccion): string {
-  if (d.texto) return REGLA_SOLO_EL_TEXTO;
+  // Competencia Lectora se responde solo con el texto; la fuente de Historia se lee con el contenido.
+  if (d.texto) return d.prueba.codigo === 'CL' ? REGLA_SOLO_EL_TEXTO : REGLA_CON_FUENTE;
   return esNumerica(d.prueba.codigo) ? REGLA_RESOLUCION_NUMERICA : REGLA_RESOLUCION_CONCEPTUAL;
 }
 

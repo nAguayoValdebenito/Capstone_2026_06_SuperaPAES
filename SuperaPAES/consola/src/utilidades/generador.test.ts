@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { M1 } from '../pruebas/temario';
+import { CL, HCS, M1 } from '../pruebas/temario';
 import type { Lote, ResultadoLote } from '../tipos/generador';
 import {
+  avisoDeTexto,
   avancePorDificultad,
   enlaceAlBanco,
   errorDelPedido,
@@ -182,17 +183,26 @@ describe('avance y pedido', () => {
   });
 
   it.each([
-    [{ cantidad: '5', conTexto: false }, 'Elige la prueba, el eje y el contenido.'],
-    [{ contenidoId: 1, cantidad: '0', conTexto: false }, CANTIDAD_INVALIDA],
-    [{ contenidoId: 1, cantidad: '11', conTexto: false }, CANTIDAD_INVALIDA],
-    [{ contenidoId: 1, cantidad: '2.5', conTexto: false }, CANTIDAD_INVALIDA],
+    [{ cantidad: '5' }, M1, 'Elige la prueba, el eje y el contenido.'],
+    [{ contenidoId: 1, cantidad: '0' }, M1, CANTIDAD_INVALIDA],
+    [{ contenidoId: 1, cantidad: '11' }, M1, CANTIDAD_INVALIDA],
+    [{ contenidoId: 1, cantidad: '2.5' }, M1, CANTIDAD_INVALIDA],
     [
-      { contenidoId: 1, cantidad: '2', conTexto: true },
-      'Con texto de lectura debes pedir al menos 3 preguntas.',
+      { contenidoId: 1, cantidad: '2' },
+      CL,
+      'En Competencia Lectora el texto de lectura necesita al menos 3 preguntas.',
     ],
-    [{ contenidoId: 1, cantidad: '3', conTexto: true }, null],
-    [{ contenidoId: 1, cantidad: '10', conTexto: false }, null],
-  ])('revisa %j', (campos, esperado) => {
-    expect(errorDelPedido(campos)).toBe(esperado);
+    [{ contenidoId: 1, cantidad: '3' }, CL, null],
+    [{ contenidoId: 1, cantidad: '1' }, HCS, null],
+    [{ contenidoId: 1, cantidad: '10' }, M1, null],
+  ])('revisa %j', (campos, prueba, esperado) => {
+    expect(errorDelPedido(campos, prueba)).toBe(esperado);
+  });
+
+  it('informa el texto en Lectora e Historia, sin nada en las demás pruebas', () => {
+    expect(avisoDeTexto(CL)).toBe('Este lote incluye un texto de lectura y sus preguntas.');
+    expect(avisoDeTexto(HCS)).toMatch(/textos de fuentes/u);
+    expect(avisoDeTexto(M1)).toBeNull();
+    expect(avisoDeTexto(undefined)).toBeNull();
   });
 });

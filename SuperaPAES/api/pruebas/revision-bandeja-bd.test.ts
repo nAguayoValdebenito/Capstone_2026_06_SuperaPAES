@@ -72,6 +72,9 @@ describe.skipIf(!urlBase)('bandeja del docente con PostgreSQL (HU-22, CP-16)', (
         dificultadSugerida: 'dificil',
         enunciado: '¿En qué año se firmó la Independencia de Chile?',
         explicacion: 'El acta se firmó en 1818.',
+        // Historia lleva texto en las preguntas nuevas (migración 018).
+        textoNuevo: { tipoTexto: 'no_literario', titulo: 'El acta', contenido: 'Fuente.' },
+        ordenEnTexto: 1,
         alternativas: alternativas(4, ['C']),
       }),
     );

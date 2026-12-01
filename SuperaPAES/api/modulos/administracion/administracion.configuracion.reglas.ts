@@ -76,6 +76,11 @@ const EDITABLES: Record<string, Omit<ReglaConfiguracion, 'editable' | 'tipo'>> =
     unidad: 'intentos por pregunta',
     regla: 'CU-17',
   },
+  max_preguntas_por_texto_hcs: {
+    nombre: 'Preguntas por texto de Historia',
+    unidad: 'preguntas',
+    regla: 'HU-18',
+  },
   tope_mensual_ia_usd: { nombre: 'Tope mensual de gasto en IA', unidad: 'US$', regla: 'RNF-03' },
   plazo_derechos_dias: {
     nombre: 'Plazo de solicitudes de datos',

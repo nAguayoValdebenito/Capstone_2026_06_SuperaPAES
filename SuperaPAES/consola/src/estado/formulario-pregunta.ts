@@ -1,5 +1,5 @@
 // Reglas del formulario de crear o editar una pregunta (C03, HU-12.3): temario encadenado, cantidad de
-// alternativas según la prueba (RN-08), una sola correcta, texto de lectura en Competencia Lectora y
+// alternativas según la prueba (RN-08), una sola correcta, texto en Competencia Lectora e Historia y
 // validación previa con los mismos mensajes que la API, que vuelve a validar todo.
 import {
   type DatosPregunta,
@@ -23,6 +23,11 @@ export interface CamposTexto {
   id: number | undefined;
   nuevo: { tipoTexto: string; titulo: string; contenido: string; imagenUrl: string };
   orden: string;
+  /**
+   * Una pregunta guardada sin texto antes de que su prueba lo exigiera (Historia) se puede seguir editando sin él,
+   * igual que en la API; las nuevas y las que ya tienen uno lo llevan siempre.
+   */
+  opcional: boolean;
 }
 
 export interface CamposPregunta {
@@ -64,6 +69,7 @@ const TEXTO_VACIO: CamposTexto = {
   id: undefined,
   nuevo: { tipoTexto: '', titulo: '', contenido: '', imagenUrl: '' },
   orden: '1',
+  opcional: false,
 };
 
 const alternativa = (letra: Letra): CamposAlternativa => ({ letra, texto: '', explicacion: '' });
@@ -158,6 +164,7 @@ export function camposDePregunta(pregunta: PreguntaParaEditar): CamposPregunta {
       ...TEXTO_VACIO,
       id: pregunta.textoEstimuloId ?? undefined,
       orden: String(pregunta.ordenEnTexto ?? 1),
+      opcional: pregunta.textoEstimuloId === null,
     },
   };
 }
@@ -173,7 +180,11 @@ function errorDelTextoNuevo({ tipoTexto, titulo, contenido, imagenUrl }: CamposT
   return undefined;
 }
 
+/** Si no se eligió ni se escribe un texto. */
+const sinTexto = (texto: CamposTexto) => texto.modo === 'guardado' && texto.id === undefined;
+
 function erroresDelTexto(texto: CamposTexto, prueba: PruebaTemario): ErroresPregunta {
+  if (texto.opcional && sinTexto(texto)) return {};
   const errores: ErroresPregunta = {};
   if (texto.modo === 'guardado' && texto.id === undefined) {
     errores.textoEstimuloId = `En ${prueba.nombre} cada pregunta va con su texto de lectura.`;
@@ -221,10 +232,24 @@ function textoNuevo({ nuevo }: CamposTexto): DatosTexto {
   };
 }
 
+/** El texto de la pregunta: ninguno si la prueba no lo usa o si es opcional y no se eligió. */
+function datosDelTexto(
+  texto: CamposTexto,
+  conTexto: boolean,
+): Pick<DatosPregunta, 'textoEstimuloId' | 'textoNuevo' | 'ordenEnTexto'> {
+  if (!conTexto || (texto.opcional && sinTexto(texto))) {
+    return { textoEstimuloId: null, textoNuevo: null, ordenEnTexto: null };
+  }
+  return {
+    textoEstimuloId: texto.modo === 'guardado' ? (texto.id ?? null) : null,
+    textoNuevo: texto.modo === 'nuevo' ? textoNuevo(texto) : null,
+    ordenEnTexto: Number(texto.orden),
+  };
+}
+
 /** Lo que se envía a la API. Sin texto de lectura si la prueba no lo usa. */
 export function armarDatos(campos: CamposPregunta, prueba: PruebaTemario): DatosPregunta {
   const { texto } = campos;
-  const conTexto = prueba.requiereTexto;
   return {
     pruebaId: prueba.id,
     contenidoId: campos.contenidoId ?? 0,
@@ -233,9 +258,7 @@ export function armarDatos(campos: CamposPregunta, prueba: PruebaTemario): Datos
     dificultadSugerida: oNull(campos.dificultadSugerida),
     enunciado: campos.enunciado.trim(),
     explicacion: campos.explicacion.trim(),
-    textoEstimuloId: conTexto && texto.modo === 'guardado' ? (texto.id ?? null) : null,
-    textoNuevo: conTexto && texto.modo === 'nuevo' ? textoNuevo(texto) : null,
-    ordenEnTexto: conTexto ? Number(texto.orden) : null,
+    ...datosDelTexto(texto, prueba.requiereTexto),
     alternativas: campos.alternativas.map(({ letra, texto: enunciado, explicacion }) => ({
       letra,
       texto: enunciado.trim(),

@@ -1,13 +1,19 @@
-// Formulario del lote de C05 (CU-17 paso 1): prueba, eje, contenido, cantidad y texto de lectura.
+// Formulario del lote de C05 (CU-17 paso 1): prueba, eje, contenido y cantidad. El texto no se elige: en
+// Competencia Lectora e Historia el lote lo lleva siempre, y el formulario solo lo informa.
 import { useState, type FormEvent } from 'react';
 import { Alerta } from '../../componentes/Alerta';
 import { Selector } from '../../componentes/Selector';
 import type { PruebaTemario } from '../../tipos';
 import type { PedidoLote } from '../../tipos/generador';
-import { CANTIDAD_MAXIMA, errorDelPedido, type CamposLote } from '../../utilidades/generador';
+import {
+  avisoDeTexto,
+  CANTIDAD_MAXIMA,
+  errorDelPedido,
+  type CamposLote,
+} from '../../utilidades/generador';
 import { deTemario, numero } from '../../utilidades/opciones';
 
-const INICIO: CamposLote = { cantidad: '5', conTexto: false };
+const INICIO: CamposLote = { cantidad: '5' };
 /** El servidor genera solo selección múltiple; Suficiencia de Datos llega con HU-20. */
 const TIPOS = [{ valor: 'seleccion_multiple', texto: 'Selección múltiple' }];
 
@@ -53,7 +59,7 @@ function CamposTemario({ campos, alCambiar, pruebas }: PropiedadesCampos) {
 }
 
 function CamposCantidad({ campos, alCambiar, pruebas }: PropiedadesCampos) {
-  const prueba = pruebas.find(({ id }) => id === campos.pruebaId);
+  const aviso = avisoDeTexto(pruebas.find(({ id }) => id === campos.pruebaId));
   return (
     <>
       <Selector
@@ -74,15 +80,7 @@ function CamposCantidad({ campos, alCambiar, pruebas }: PropiedadesCampos) {
           onChange={(evento) => alCambiar({ ...campos, cantidad: evento.target.value })}
         />
       </label>
-      <label className="campo__opcion">
-        <input
-          type="checkbox"
-          checked={campos.conTexto}
-          disabled={!prueba?.requiereTexto}
-          onChange={(evento) => alCambiar({ ...campos, conTexto: evento.target.checked })}
-        />
-        Generar un texto de lectura con sus preguntas (solo Competencia Lectora)
-      </label>
+      {aviso && <p className="campo__ayuda">{aviso}</p>}
     </>
   );
 }
@@ -107,14 +105,13 @@ export function FormularioLote({
 
   const enviar = (evento: FormEvent) => {
     evento.preventDefault();
-    const encontrado = errorDelPedido(campos);
+    const encontrado = errorDelPedido(
+      campos,
+      pruebas.find(({ id }) => id === campos.pruebaId),
+    );
     setProblema(encontrado);
     if (encontrado !== null || campos.contenidoId === undefined) return;
-    alPedir({
-      contenidoId: campos.contenidoId,
-      cantidad: Number(campos.cantidad),
-      conTexto: campos.conTexto,
-    });
+    alPedir({ contenidoId: campos.contenidoId, cantidad: Number(campos.cantidad) });
   };
 
   return (

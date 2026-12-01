@@ -122,6 +122,9 @@ describe('Generador C05', () => {
     ]) {
       expect(html).toContain(texto);
     }
+    // El texto lo decide la prueba: no hay casilla, y en Matemática no se dice nada de textos.
+    expect(html).not.toContain('type="checkbox"');
+    expect(html).not.toContain('Este lote incluye');
     expect(html).toContain('/banco?prueba=2&amp;eje=11&amp;contenido=110');
     expect(html).toContain('href="/banco/7"');
   });

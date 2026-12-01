@@ -1,5 +1,5 @@
 // Temario de prueba para el banco y el formulario de preguntas: M1 (4 alternativas), M2 (4 o 5, con
-// suficiencia de datos) y Competencia Lectora (4, con texto de lectura).
+// suficiencia de datos), Competencia Lectora (4, con texto de lectura) e Historia (4, con texto obligatorio).
 import type { PruebaTemario } from '../tipos';
 
 const SELECCION = { codigo: 'seleccion_multiple', nombre: 'Selección múltiple' };
@@ -44,4 +44,14 @@ export const CL: PruebaTemario = {
   requiereTexto: true,
   ejes: [{ id: 20, nombre: 'Localizar', contenidos: [{ id: 200, nombre: 'Información' }] }],
   habilidades: [{ id: 40, nombre: 'Interpretar' }],
+};
+
+export const HCS: PruebaTemario = {
+  id: 4,
+  codigo: 'HCS',
+  nombre: 'Historia y Ciencias Sociales',
+  ...CUATRO_ALTERNATIVAS,
+  requiereTexto: true,
+  ejes: [{ id: 41, nombre: 'Historia', contenidos: [{ id: 410, nombre: 'Estado nacional' }] }],
+  habilidades: [{ id: 60, nombre: 'Pensamiento temporal' }],
 };

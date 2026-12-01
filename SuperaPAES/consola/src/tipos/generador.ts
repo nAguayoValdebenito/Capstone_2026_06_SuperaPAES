@@ -65,10 +65,10 @@ export interface ResultadoLote {
   validasPorDificultad: PorDificultad;
 }
 
+/** Si el lote lleva texto no va en el pedido: lo decide el servidor con la prueba del contenido. */
 export interface PedidoLote {
   contenidoId: number;
   cantidad: number;
-  conTexto: boolean;
 }
 
 export interface PaginaLotes {

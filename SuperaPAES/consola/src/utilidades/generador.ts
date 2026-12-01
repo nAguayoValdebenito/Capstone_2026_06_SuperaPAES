@@ -204,24 +204,39 @@ export const hayPendientes = (lotes: readonly Lote[]) =>
 
 export const CANTIDAD_MAXIMA = 10;
 export const CANTIDAD_MINIMA_CON_TEXTO = 3;
+/** La prueba con un solo texto de lectura por lote, con preguntas de Localizar, Interpretar y Evaluar. */
+const PRUEBA_DE_LECTURA = 'CL';
 
 export interface CamposLote {
   pruebaId?: number | undefined;
   ejeId?: number | undefined;
   contenidoId?: number | undefined;
   cantidad: string;
-  conTexto: boolean;
+}
+
+/**
+ * Lo que el formulario informa del texto, sin pedir nada: si el lote lleva texto lo decide el servidor con la
+ * prueba (texto obligatorio en Competencia Lectora e Historia). En las demás pruebas no se muestra nada.
+ */
+export function avisoDeTexto(prueba: PruebaTemario | undefined): string | null {
+  if (!prueba?.requiereTexto) return null;
+  return prueba.codigo === PRUEBA_DE_LECTURA
+    ? 'Este lote incluye un texto de lectura y sus preguntas.'
+    : 'Este lote incluye textos de fuentes, cada uno con varias de sus preguntas.';
 }
 
 /** El primer problema del formulario, antes de llamar a la API (CU-17 pasos 1 y 1.b). */
-export function errorDelPedido({ contenidoId, cantidad, conTexto }: CamposLote): string | null {
+export function errorDelPedido(
+  { contenidoId, cantidad }: CamposLote,
+  prueba: PruebaTemario | undefined,
+): string | null {
   if (contenidoId === undefined) return 'Elige la prueba, el eje y el contenido.';
   const numero = Number(cantidad);
   if (!Number.isInteger(numero) || numero < 1 || numero > CANTIDAD_MAXIMA) {
     return `La cantidad debe ser de 1 a ${String(CANTIDAD_MAXIMA)} preguntas.`;
   }
-  if (conTexto && numero < CANTIDAD_MINIMA_CON_TEXTO) {
-    return `Con texto de lectura debes pedir al menos ${String(CANTIDAD_MINIMA_CON_TEXTO)} preguntas.`;
+  if (prueba?.codigo === PRUEBA_DE_LECTURA && numero < CANTIDAD_MINIMA_CON_TEXTO) {
+    return `En ${prueba.nombre} el texto de lectura necesita al menos ${String(CANTIDAD_MINIMA_CON_TEXTO)} preguntas.`;
   }
   return null;
 }

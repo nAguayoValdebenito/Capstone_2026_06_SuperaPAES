@@ -30,7 +30,7 @@ const CONTENIDO = `
   SELECT c.id AS "contenidoId", c.nombre, c.descriptores, c.activo, ne.nombre AS curso,
          e.id AS "ejeId", e.nombre AS "ejeNombre",
          p.id AS "pruebaId", p.codigo AS "pruebaCodigo", p.nombre AS "pruebaNombre",
-         p.opciones_max AS "opcionesMax", (p.textos IS NOT NULL) AS "requiereTexto"
+         p.opciones_max AS "opcionesMax", p.texto_obligatorio AS "requiereTexto"
     FROM contenido.contenido_tematico c
     JOIN contenido.eje_tematico e ON e.id = c.eje_id
     JOIN contenido.prueba p ON p.id = c.prueba_id

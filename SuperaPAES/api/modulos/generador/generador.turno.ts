@@ -78,7 +78,7 @@ export async function prepararTurno(
     existentes: await d.preguntas.enunciadosDelContenido(lote.contenidoId),
     ejemplos: await d.preguntas.ejemplosAprobados(lote.contenidoId, EJEMPLOS_POR_PREGUNTA),
     cuotas: lote.cuotas,
-    validasPorDificultad: porDificultad(lote.conTexto ? {} : guardadas),
+    validasPorDificultad: porDificultad(guardadas),
     intentosHechos: lote.validas + lote.descartadas,
     topeIntentos: topeDeIntentos(lote.cantidad, await leerFactorDeIntentos(d.administracion)),
     maximoDiario: await d.administracion.obtenerParametroEntero('tope_diario_ia'),
@@ -195,7 +195,10 @@ async function llamar(d: DependenciasProcesador, solicitud: SolicitudGeneracion)
 export const pedirPropuesta = (d: DependenciasProcesador, turno: Turno, ficha: Ficha) =>
   llamar(d, solicitudDe(turno, ficha));
 
-/** Pide a la IA el texto de lectura del lote (HU-18.1), de un tema sorteado y del tipo que dice el eje. */
+/**
+ * Pide a la IA el texto del lote o del grupo (HU-18.1): en Competencia Lectora de un tema sorteado y del tipo que
+ * dice el eje; en Historia, una fuente de una clase sorteada.
+ */
 export function pedirTexto(d: DependenciasProcesador, turno: Turno): Promise<Intento> {
   const { contenido } = turno;
   return llamar(d, {
@@ -204,7 +207,7 @@ export function pedirTexto(d: DependenciasProcesador, turno: Turno): Promise<Int
       eje: contenido.eje.nombre,
       contenido: contenido.nombre,
       curso: contenido.curso,
-      tema: temaDeTexto(azarDe(d)),
+      tema: temaDeTexto(azarDe(d), contenido.prueba.codigo),
       tipo: tipoDeTextoDe(contenido.eje.nombre),
     }),
     salida: 'texto',

@@ -18,10 +18,11 @@ import { leerPrecios } from './generador.costo.js';
 import { DIFICULTADES, repartirDificultades, type Cuotas } from './generador.fichas.js';
 import { VERSION_INSTRUCCIONES } from './generador.instrucciones.js';
 import { leerFactorDeIntentos, topeDeIntentos } from './generador.intentos.js';
+import { textoPorGrupos } from './generador.texto.js';
 import type { FilaLote, LotesRepositorio } from './generador.lotes.repositorio.js';
 import type { DatosNuevoLote, DatosNuevoLoteHttp, LoteDto } from './generador.tipos.js';
 
-/** HU-18.1: con un texto de lectura, las preguntas cubren Localizar, Interpretar y Evaluar. */
+/** HU-18.1: el texto de Competencia Lectora lleva preguntas de Localizar, Interpretar y Evaluar. */
 export const MINIMO_PREGUNTAS_CON_TEXTO = 3;
 const LARGO_MAXIMO_MODELO = 50;
 const TIPO_DE_PREGUNTA = 'seleccion_multiple';
@@ -85,12 +86,15 @@ function validarContenido(contenido: ContenidoParaGenerar | null): ContenidoPara
   return contenido;
 }
 
-/** Valida el pedido contra el contenido y la prueba (RN-08): lanza un ErrorValidacion con su motivo. */
+/**
+ * Valida el pedido contra el contenido y la prueba (RN-08): lanza un ErrorValidacion con su motivo. Devuelve si
+ * el lote lleva texto, que lo decide la prueba (texto_obligatorio), no el pedido.
+ */
 function validarPedido(
   datos: DatosNuevoLoteHttp,
   contenido: ContenidoParaGenerar | null,
   maximo: number,
-): void {
+): boolean {
   const valido = validarContenido(contenido);
   if (datos.cantidad > maximo) {
     throw errorDeCampo(
@@ -99,28 +103,27 @@ function validarPedido(
       'cantidad_excedida',
     );
   }
-  validarTexto(datos, valido);
+  return validarTexto(datos, valido);
 }
 
-/** HU-18: el texto de lectura solo va en la prueba que lo exige, y con preguntas para las tres habilidades. */
-function validarTexto(datos: DatosNuevoLoteHttp, contenido: ContenidoParaGenerar): void {
-  if (datos.conTexto && !contenido.prueba.requiereTexto) {
-    throw errorDeCampo('conTexto', 'Esta prueba no lleva texto de lectura.', 'texto_no_aplica');
-  }
-  if (!datos.conTexto && contenido.prueba.requiereTexto) {
-    throw errorDeCampo(
-      'conTexto',
-      `${contenido.prueba.nombre} lleva siempre un texto de lectura.`,
-      'texto_obligatorio',
-    );
-  }
-  if (datos.conTexto && datos.cantidad < MINIMO_PREGUNTAS_CON_TEXTO) {
+/**
+ * HU-18: el lote lleva texto si la prueba lo exige. En Competencia Lectora el único texto del lote necesita
+ * preguntas para las tres habilidades; en Historia cada texto lleva las que quepan, sin mínimo.
+ */
+function validarTexto(datos: DatosNuevoLoteHttp, contenido: ContenidoParaGenerar): boolean {
+  const conTexto = contenido.prueba.requiereTexto;
+  if (
+    conTexto &&
+    !textoPorGrupos(contenido.prueba.codigo) &&
+    datos.cantidad < MINIMO_PREGUNTAS_CON_TEXTO
+  ) {
     throw errorDeCampo(
       'cantidad',
       `Un texto de lectura necesita al menos ${String(MINIMO_PREGUNTAS_CON_TEXTO)} preguntas para cubrir las habilidades Localizar, Interpretar y Evaluar.`,
       'texto_minimo_preguntas',
     );
   }
+  return conTexto;
 }
 
 async function modeloInicial(d: DependenciasProductor, tx: Ejecutor): Promise<string> {
@@ -216,19 +219,21 @@ async function crearLote(
   datos: DatosNuevoLoteHttp,
   origen?: OrigenDelLote,
 ) {
+  const { contenidoId, cantidad } = datos;
   const maximo = await d.administracion.obtenerParametroEntero('max_preguntas_lote');
-  validarPedido(datos, await d.temario.contenidoParaGenerar(datos.contenidoId), maximo);
+  const contenido = await d.temario.contenidoParaGenerar(contenidoId);
+  const pedido = { contenidoId, cantidad, conTexto: validarPedido(datos, contenido, maximo) };
   // RN-09: la mezcla vigente al pedir queda congelada en el lote (cuotas).
   const cuotas =
-    origen?.cuotas ?? repartirDificultades(datos.cantidad, await d.temario.mezclaDeDificultad());
+    origen?.cuotas ?? repartirDificultades(cantidad, await d.temario.mezclaDeDificultad());
   const resultado = await d.unidadDeTrabajo.enTransaccion(async (tx) => {
     await d.lotes.bloquearCreacion(tx);
-    const existente = await d.lotes.pendienteIgual({ ...datos, solicitanteId }, tx);
+    const existente = await d.lotes.pendienteIgual({ ...pedido, solicitanteId }, tx);
     if (existente) return { fila: existente, creado: false };
     await leerPrecios(d.administracion, d.ia.usa, tx);
-    await comprobarTopes(d, datos.cantidad, tx);
+    await comprobarTopes(d, cantidad, tx);
     const nuevo: DatosNuevoLote = {
-      ...datos,
+      ...pedido,
       cuotas,
       solicitanteId,
       modelo: await modeloInicial(d, tx),
@@ -259,7 +264,7 @@ async function crearLoteFaltante(d: DependenciasProductor, solicitanteId: string
   return crearLote(
     d,
     solicitanteId,
-    { contenidoId: original.contenidoId, cantidad, conTexto: original.conTexto },
+    { contenidoId: original.contenidoId, cantidad },
     { loteId, cuotas },
   );
 }

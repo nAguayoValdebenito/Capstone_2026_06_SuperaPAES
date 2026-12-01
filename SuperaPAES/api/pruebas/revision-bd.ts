@@ -76,7 +76,10 @@ export async function temarioDeHistoria(bd: pg.Client) {
   return fila;
 }
 
-/** Una pregunta de selección múltiple en borrador sobre el contenido de Historia; devuelve su id. */
+/**
+ * Una pregunta de selección múltiple en borrador sobre el contenido de Historia, con su fuente (Historia lleva
+ * texto en las preguntas nuevas, migración 018); devuelve su id.
+ */
 export async function crearPreguntaDeHistoria(
   servicios: Servicios,
   temario: Awaited<ReturnType<typeof temarioDeHistoria>>,
@@ -92,6 +95,12 @@ export async function crearPreguntaDeHistoria(
       dificultadSugerida: 'media',
       enunciado,
       explicacion: 'Explicación.',
+      textoNuevo: {
+        tipoTexto: 'no_literario',
+        titulo: `Fuente de ${enunciado}`,
+        contenido: 'Fragmento de una fuente histórica de prueba.',
+      },
+      ordenEnTexto: 1,
       alternativas: alternativas(4, ['A']),
     }),
   );

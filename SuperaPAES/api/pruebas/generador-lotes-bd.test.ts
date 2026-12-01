@@ -186,37 +186,32 @@ describe.skipIf(!urlBase)('crear un lote de generación con PostgreSQL (CU-17)',
       ]);
     });
 
-    it('un texto de lectura solo se pide en Competencia Lectora, y allí es obligatorio', async () => {
+    it('el texto lo decide la prueba: Lectora e Historia lo llevan sin pedirlo y un conTexto antiguo no se usa', async () => {
       const sesion = await g.sesionAdmin();
 
-      const textoEnM1 = await g.pedirLote(sesion, {
+      const m1 = await g.pedirLote(sesion, {
         contenidoId: g.contenidos.m1,
         cantidad: 3,
         conTexto: true,
       });
-      const clSinTexto = await g.pedirLote(sesion, { contenidoId: g.contenidos.cl, cantidad: 3 });
+      const cl = await g.pedirLote(sesion, { contenidoId: g.contenidos.cl, cantidad: 3 });
+      const hcs = await g.pedirLote(sesion, {
+        contenidoId: g.contenidos.hcs,
+        cantidad: 1,
+        conTexto: false,
+      });
 
-      expect(textoEnM1.body.error.detalles).toEqual([
-        expect.objectContaining({ ruta: 'conTexto', motivo: 'texto_no_aplica' }),
-      ]);
-      expect(clSinTexto.body.error.detalles).toEqual([
-        expect.objectContaining({ ruta: 'conTexto', motivo: 'texto_obligatorio' }),
-      ]);
+      expect([m1.status, cl.status, hcs.status]).toEqual([202, 202, 202]);
+      expect(m1.body.data.conTexto).toBe(false);
+      expect(cl.body.data.conTexto).toBe(true);
+      expect(hcs.body.data.conTexto).toBe(true);
     });
 
     it('un texto con menos de 3 preguntas no cubre Localizar, Interpretar y Evaluar: 400 con mensaje claro', async () => {
       const sesion = await g.sesionAdmin();
 
-      const corto = await g.pedirLote(sesion, {
-        contenidoId: g.contenidos.cl,
-        cantidad: 2,
-        conTexto: true,
-      });
-      const justo = await g.pedirLote(sesion, {
-        contenidoId: g.contenidos.cl,
-        cantidad: 3,
-        conTexto: true,
-      });
+      const corto = await g.pedirLote(sesion, { contenidoId: g.contenidos.cl, cantidad: 2 });
+      const justo = await g.pedirLote(sesion, { contenidoId: g.contenidos.cl, cantidad: 3 });
 
       expect(corto.status).toBe(400);
       expect(corto.body.error.detalles).toEqual([
