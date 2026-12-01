@@ -35,7 +35,13 @@ export class ErrorContenidoReintentable extends ErrorIARespuestaInvalida {}
 export class ErrorContenidoVacio extends ErrorContenidoReintentable {}
 /** El texto del modelo no es JSON analizable (por ejemplo, una comilla perdida). */
 export class ErrorJsonNoAnalizable extends ErrorContenidoReintentable {}
-class ErrorRedOProveedor extends ErrorIANoDisponible {}
+/**
+ * El proveedor está caído o saturado: error del servidor (5xx), límite de solicitudes (429), falla de red o
+ * tiempo agotado. Es lo único, además del saldo agotado, que pasa al respaldo; un 400, 401 o 404 es un problema
+ * de la solicitud o de la configuración y se repetiría.
+ */
+export class ErrorProveedorCaido extends ErrorIANoDisponible {}
+class ErrorRedOProveedor extends ErrorProveedorCaido {}
 
 interface PeticionIA<T> {
   proveedor: 'deepseek' | 'gemini';
@@ -54,6 +60,7 @@ function comprobarEstado(respuesta: Response, proveedor: PeticionIA<unknown>['pr
   registro.error('El proveedor de IA rechazó la solicitud', campos);
   if (proveedor === 'deepseek' && respuesta.status === 402) throw new ErrorIASaldoAgotado();
   if (respuesta.status >= 500) throw new ErrorRedOProveedor();
+  if (respuesta.status === 429) throw new ErrorProveedorCaido();
   throw new ErrorIANoDisponible();
 }
 
@@ -118,7 +125,7 @@ async function intentar<T>(peticion: PeticionIA<T>, presupuesto: PresupuestoIA):
       proveedor: peticion.proveedor,
       motivo: controlador.signal.aborted ? 'timeout' : 'red',
     });
-    if (controlador.signal.aborted) throw new ErrorIANoDisponible();
+    if (controlador.signal.aborted) throw new ErrorProveedorCaido();
     throw new ErrorRedOProveedor();
   } finally {
     clearTimeout(temporizador);
@@ -140,7 +147,7 @@ export async function solicitarIA<T>(
       if (presupuesto.restantes === 0) {
         throw error instanceof ErrorContenidoReintentable
           ? new ErrorIARespuestaInvalida()
-          : new ErrorIANoDisponible();
+          : new ErrorProveedorCaido();
       }
       presupuesto.restantes -= 1;
       await new Promise<void>((resolver) =>

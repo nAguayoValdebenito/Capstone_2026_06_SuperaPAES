@@ -1,7 +1,13 @@
 // C05 · Generador con IA: carga el temario y los lotes, pide uno nuevo y sigue su avance mientras está en
 // proceso. Si una consulta del avance falla, conserva lo que ya se ve y lo intenta de nuevo.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { listarLotes, obtenerResultado, obtenerUso, pedirLote } from '../servicios/generador';
+import {
+  listarLotes,
+  obtenerResultado,
+  obtenerUso,
+  pedirFaltantes,
+  pedirLote,
+} from '../servicios/generador';
 import { obtenerFiltrosBanco } from '../servicios/preguntas';
 import type { Lote, PaginaLotes, PedidoLote, UsoIa } from '../tipos/generador';
 import { hayPendientes } from '../utilidades/generador';
@@ -80,13 +86,13 @@ export function useGenerador() {
   const uso = useUso(lista);
   const resultado = useResultado(lote);
 
-  const pedir = async (pedido: PedidoLote) => {
+  const enviar = async (crear: () => Promise<Lote>) => {
     if (enCurso.current) return;
     enCurso.current = true;
     setEnviando(true);
     setError(null);
     try {
-      const nuevo = await pedirLote(pedido);
+      const nuevo = await crear();
       elegir(nuevo.id);
       setPagina(1);
       recargar();
@@ -98,6 +104,9 @@ export function useGenerador() {
     }
   };
 
+  const pedir = (pedido: PedidoLote) => enviar(() => pedirLote(pedido));
+  const pedirLoQueFalta = (loteId: string) => enviar(() => pedirFaltantes(loteId));
+
   return {
     temario,
     lotes,
@@ -107,6 +116,7 @@ export function useGenerador() {
     elegir,
     irAPagina: setPagina,
     pedir,
+    pedirLoQueFalta,
     enviando,
     error,
   };

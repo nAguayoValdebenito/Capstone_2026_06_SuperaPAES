@@ -27,6 +27,7 @@ export const GRUPOS_CONFIGURACION = [
     titulo: 'Generación con IA',
     claves: [
       'max_preguntas_lote',
+      'factor_intentos_lote',
       'tope_diario_ia',
       'tope_mensual_ia_usd',
       'modelo_ia',

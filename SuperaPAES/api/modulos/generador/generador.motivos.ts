@@ -12,7 +12,11 @@ export type CierreDeLote =
   | 'tope_mensual'
   | 'precio_no_configurado'
   | 'contenido_inexistente'
-  | 'texto_invalido';
+  | 'texto_invalido'
+  /** Se gastó el tope de intentos sin completar las cuotas: el lote cierra con las válidas. */
+  | 'intentos_agotados'
+  /** Se alcanzó el tope diario de intentos (RNF-03) al reponer descartes. */
+  | 'tope_diario';
 
 /**
  * Una pregunta descartada, para la tabla del lote (C05, HU-17.3). Sale de la ficha, que arma el servidor: nunca
@@ -32,7 +36,7 @@ export interface MotivosDelLote {
   porMotivo: Record<string, number>;
   /** Cuántas veces saltó cada regla; una pregunta puede romper varias. */
   reglas: Record<string, number>;
-  /** Llamadas a la IA que fallaron (cuentan como pregunta descartada): IA_NO_DISPONIBLE y otras. */
+  /** Llamadas a la IA que fallaron (cuentan como intento y su puesto se repone): IA_NO_DISPONIBLE y otras. */
   fallas: Record<string, number>;
   /** Solo en lotes con texto de lectura: por qué se descartó cada texto pedido (HU-18.2). */
   textos?: Record<string, number>;

@@ -1,4 +1,6 @@
 // Tipos compartidos del módulo generador (HU-16 a HU-18).
+import type { Cuotas } from './generador.fichas.js';
+
 export type EstadoLote = 'pendiente' | 'completado' | 'fallido';
 
 /** El pedido que llega por HTTP ya validado: contenido, cantidad (hasta max_preguntas_lote) y si lleva texto. */
@@ -10,6 +12,8 @@ export interface DatosNuevoLoteHttp {
 
 /** Lo que se guarda al crear un lote. */
 export interface DatosNuevoLote extends DatosNuevoLoteHttp {
+  /** RN-09: las preguntas por dificultad, según la mezcla vigente al crearlo; no cambian después. */
+  cuotas: Cuotas;
   solicitanteId: string;
   modelo: string;
   versionInstrucciones: string;
@@ -29,9 +33,14 @@ export interface LoteDto {
   contenidoId: number;
   cantidad: number;
   conTexto: boolean;
+  /** RN-09: las preguntas válidas que debe entregar por dificultad. */
+  cuotas: Cuotas;
   validas: number;
   descartadas: number;
+  /** Intentos hechos: preguntas pedidas a la IA, válidas o no (cada descarte se repone con otro intento). */
   procesadas: number;
+  /** El máximo de intentos del lote (factor_intentos_lote); al llegar, cierra con las válidas. */
+  topeIntentos: number;
   modelo: string;
   versionInstrucciones: string;
   tokensUsados: number | null;

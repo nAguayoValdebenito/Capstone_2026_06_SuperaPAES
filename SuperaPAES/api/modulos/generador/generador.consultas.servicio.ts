@@ -6,19 +6,23 @@ import type { Reloj } from '../../comun/reloj.js';
 import type { AdministracionServicio } from '../administracion/index.js';
 import type { PreguntaDeLote, PreguntasServicio } from '../preguntas/index.js';
 import type { LotesRepositorio } from './generador.lotes.repositorio.js';
+import type { Cuotas } from './generador.fichas.js';
 import { leerDetalle, type DescarteDePregunta } from './generador.motivos.js';
 import type { UsoDeLaIa } from './generador.tipos.js';
 
 export interface DependenciasConsultas {
   reloj: Reloj;
   lotes: Pick<LotesRepositorio, 'obtener' | 'usoDiario' | 'gastoMensual'>;
-  preguntas: Pick<PreguntasServicio, 'preguntasDeLote'>;
+  preguntas: Pick<PreguntasServicio, 'preguntasDeLote' | 'validasPorDificultadDeLote'>;
   administracion: Pick<AdministracionServicio, 'obtenerParametroEntero' | 'obtenerParametroNumero'>;
 }
 
 export interface ResultadoDeLote {
   preguntas: PreguntaDeLote[];
   descartes: DescarteDePregunta[];
+  /** RN-09: lo que debía entregar el lote por dificultad y lo que entregó (preguntas guardadas). */
+  cuotas: Cuotas;
+  validasPorDificultad: Cuotas;
 }
 
 export interface Consultas {
@@ -42,7 +46,17 @@ export function crearConsultas(d: DependenciasConsultas): Consultas {
       const lote = await d.lotes.obtener(id);
       if (lote === null) throw new ErrorNoEncontrado('El lote no existe.');
       const preguntas = await d.preguntas.preguntasDeLote(id);
-      return { preguntas, descartes: leerDetalle(lote.motivosDescarte) };
+      const guardadas = await d.preguntas.validasPorDificultadDeLote(id);
+      return {
+        preguntas,
+        descartes: leerDetalle(lote.motivosDescarte),
+        cuotas: lote.cuotas,
+        validasPorDificultad: {
+          facil: guardadas['facil'] ?? 0,
+          media: guardadas['media'] ?? 0,
+          dificil: guardadas['dificil'] ?? 0,
+        },
+      };
     },
   };
 }

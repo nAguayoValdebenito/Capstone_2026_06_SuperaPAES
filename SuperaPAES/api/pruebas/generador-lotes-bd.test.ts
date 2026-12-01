@@ -32,9 +32,13 @@ describe.skipIf(!urlBase)('crear un lote de generación con PostgreSQL (CU-17)',
       contenidoId: g.contenidos.m1,
       cantidad: 5,
       conTexto: false,
+      // RN-09 con la mezcla de fábrica (30/45/25): 1,5 + 2,25 + 1,25 se reparte 2, 2 y 1.
+      cuotas: { facil: 2, media: 2, dificil: 1 },
       validas: 0,
       descartadas: 0,
       procesadas: 0,
+      // max(5 x 2, 5 + 3)
+      topeIntentos: 10,
     });
     expect(g.ia.generarPreguntas).not.toHaveBeenCalled();
   });
@@ -59,7 +63,7 @@ describe.skipIf(!urlBase)('crear un lote de generación con PostgreSQL (CU-17)',
       cantidad: 3,
       con_texto: false,
       modelo: 'deepseek-flash',
-      version_instrucciones: '1.0',
+      version_instrucciones: '1.1',
       validas: 0,
       descartadas: 0,
       tokens_usados: null,

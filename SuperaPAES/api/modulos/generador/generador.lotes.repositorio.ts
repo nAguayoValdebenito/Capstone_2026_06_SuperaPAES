@@ -2,6 +2,7 @@
 // RNF-03). Consultas parametrizadas; cada método recibe el Ejecutor de la transacción del servicio.
 // Los días y los meses son los de Chile (America/Santiago), como el cupo diario (RN-02).
 import type { Ejecutor } from '../../db/transaccion.js';
+import type { Cuotas } from './generador.fichas.js';
 import type { DatosNuevoLote, EstadoLote } from './generador.tipos.js';
 
 export interface FilaLote {
@@ -10,6 +11,7 @@ export interface FilaLote {
   solicitanteId: string;
   conTexto: boolean;
   cantidad: number;
+  cuotas: Cuotas;
   modelo: string;
   versionInstrucciones: string;
   tokensUsados: number | null;
@@ -23,7 +25,7 @@ export interface FilaLote {
 
 export const CAMPOS_DE_LOTE = `
   l.id::text AS id, l.contenido_id AS "contenidoId", l.solicitante_id::text AS "solicitanteId",
-  l.con_texto AS "conTexto", l.cantidad, l.modelo, l.version_instrucciones AS "versionInstrucciones",
+  l.con_texto AS "conTexto", l.cantidad, l.cuotas, l.modelo, l.version_instrucciones AS "versionInstrucciones",
   l.tokens_usados AS "tokensUsados", l.costo_usd::float8 AS "costoUsd", l.validas, l.descartadas,
   l.motivos_descarte AS "motivosDescarte", e.codigo AS estado, l.creado_en AS "creadoEn"`;
 export const LOTE_CON_ESTADO = `
@@ -86,8 +88,8 @@ function escrituras(bd: Ejecutor) {
       const { rows } = await tx.query<{ id: string }>(
         `INSERT INTO contenido.lote_generacion
            (contenido_id, solicitante_id, tipo_pregunta_id, con_texto, cantidad, modelo,
-            version_instrucciones, estado_lote_id, creado_en)
-         SELECT $1, $2, t.id, $3, $4, $5, $6, e.id, $7
+            version_instrucciones, estado_lote_id, creado_en, cuotas)
+         SELECT $1, $2, t.id, $3, $4, $5, $6, e.id, $7, $8::jsonb
            FROM contenido.tipo_pregunta t, contenido.estado_lote e
           WHERE t.codigo = 'seleccion_multiple' AND e.codigo = 'pendiente'
          RETURNING id::text AS id`,
@@ -99,6 +101,7 @@ function escrituras(bd: Ejecutor) {
           datos.modelo,
           datos.versionInstrucciones,
           datos.ahora,
+          JSON.stringify(datos.cuotas),
         ],
       );
       return (await obtener(tx, rows[0]!.id))!;
@@ -188,12 +191,13 @@ function escriturasDelWorker(bd: Ejecutor) {
 function totales(bd: Ejecutor) {
   return {
     /**
-     * Preguntas del día de Chile que ya cuentan para el tope: de un lote pendiente, las que se pidieron;
-     * de uno procesado, las que se llegaron a pedir a la IA (válidas y descartadas).
+     * Intentos del día de Chile que ya cuentan para el tope: de un lote pendiente, lo pedido o, si ya
+     * repuso descartes, los intentos hechos; de uno procesado, los intentos hechos (válidas y descartadas).
      */
     async usoDiario(ahora: Date, tx: Ejecutor = bd): Promise<number> {
       const { rows } = await tx.query<{ usadas: number }>(
-        `SELECT COALESCE(SUM(CASE WHEN e.codigo = 'pendiente' THEN l.cantidad
+        `SELECT COALESCE(SUM(CASE WHEN e.codigo = 'pendiente'
+                                  THEN GREATEST(l.cantidad, l.validas + l.descartadas)
                                   ELSE l.validas + l.descartadas END), 0)::int AS usadas
            ${LOTE_CON_ESTADO}
           WHERE (l.creado_en AT TIME ZONE 'America/Santiago')::date

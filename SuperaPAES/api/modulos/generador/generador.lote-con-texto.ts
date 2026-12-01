@@ -25,6 +25,7 @@ import {
 import type {
   DependenciasProcesador,
   FallaDeLaIa,
+  ResultadoDeRespuesta,
   TextoGenerado,
   Turno,
 } from './generador.procesador.tipos.js';
@@ -108,18 +109,19 @@ function registradorAcumulado(
       if (!falla.saldoAgotado) acum.descartadas += 1;
       return Promise.resolve(cierreTrasFalla(turno, falla));
     },
-    async respuesta(ficha: Ficha, resultado: ResultadoGeneracion) {
+    async respuesta(ficha: Ficha, resultado: ResultadoGeneracion): Promise<ResultadoDeRespuesta> {
       turno.fallasSeguidas = 0;
       await anotarGasto(d, turno, resultado);
       const problemas = revisar(turno, ficha, resultado);
       if (problemas.length > 0) {
         acum.descartadas += 1;
         acum.motivos = anotarDescarte(acum.motivos, problemas, ficha);
-        return;
+        return { valida: false, motivo: problemas[0]!.motivo };
       }
       const propuesta = resultado.preguntas[0]!;
       acum.propuestas.push(guardableDe(d, turno, propuesta));
       turno.existentes.push(propuesta.enunciado);
+      return { valida: true };
     },
   };
 }

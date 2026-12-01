@@ -6,7 +6,7 @@ import type { PruebaTemario } from '../../tipos';
 import type { Lote, PaginaLotes } from '../../tipos/generador';
 import { ESTADOS_LOTE, fechaDeLote, ubicarContenido } from '../../utilidades/generador';
 
-const COLUMNAS = ['Lote', 'Fecha', 'Contenido', 'Estado', 'Válidas', 'Descartadas', 'Acciones'];
+const COLUMNAS = ['Lote', 'Fecha', 'Contenido', 'Estado', 'Válidas', 'Intentos', 'Acciones'];
 
 function FilaLote({
   lote,
@@ -27,8 +27,12 @@ function FilaLote({
       <td>
         <span className={`etiqueta etiqueta--${lote.estado}`}>{ESTADOS_LOTE[lote.estado]}</span>
       </td>
-      <td>{lote.validas}</td>
-      <td>{lote.descartadas}</td>
+      <td>
+        {lote.validas} de {lote.cantidad}
+      </td>
+      <td>
+        {lote.procesadas} de {lote.topeIntentos}
+      </td>
       <td>
         <button
           type="button"

@@ -225,6 +225,7 @@ export function crearPreguntasServicio(
     guardarPropuestaDeIa: (propuesta, tx) => generacion.guardarPropuesta(propuesta, tx),
     guardarTextoDeIa: (texto, tx) => generacion.guardarTexto(texto, tx),
     preguntasDeLote: (loteId) => generacion.preguntasDeLote(loteId),
+    validasPorDificultadDeLote: (loteId, tx) => generacion.validasPorDificultadDeLote(loteId, tx),
     listarTextos: (consulta) => textos.listarTextos(consulta),
     obtenerTexto: (id) => textos.obtenerTexto(id),
     crearTexto: (autorId, datos) => textos.crearTexto(autorId, datos),

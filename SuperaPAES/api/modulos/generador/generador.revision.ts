@@ -19,6 +19,7 @@ export type MotivoDescarte =
   | 'letras_en_explicacion'
   | 'sin_tildes'
   | 'signos_de_interrogacion'
+  | 'dificultad_distinta'
   // El texto de lectura (HU-18.2)
   | 'texto_invalido'
   | 'texto_corto'
@@ -34,6 +35,8 @@ export interface ContextoRevision {
   alternativas: number;
   /** La habilidad de la ficha: la propuesta debe declarar esa. */
   habilidad: string;
+  /** RN-09: la dificultad de la ficha; la propuesta debe declarar esa para contar en su cuota. */
+  dificultad?: string;
   /** Los códigos de las habilidades de la prueba. */
   habilidadesValidas: readonly string[];
   /** Enunciados del mismo contenido en el banco (cualquier estado) y de las propuestas ya guardadas. */
@@ -208,9 +211,19 @@ export function revisarPropuesta(p: PreguntaPropuesta, ctx: ContextoRevision): P
             detalle: 'La habilidad no es la pedida para esta prueba.',
           },
         ];
+  const dificultad: Problema[] =
+    ctx.dificultad === undefined || p.dificultadSugerida === ctx.dificultad
+      ? []
+      : [
+          {
+            motivo: 'dificultad_distinta',
+            detalle: 'La dificultad que declaró la IA no es la pedida.',
+          },
+        ];
   return [
     ...problemasDeAlternativas(p, ctx),
     ...habilidad,
+    ...dificultad,
     ...problemasDeRepetidas(p, ctx),
     ...problemasDeExplicaciones(p),
     ...problemasDeClave(p, ctx),

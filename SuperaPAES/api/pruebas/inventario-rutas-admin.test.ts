@@ -151,6 +151,7 @@ describe('inventario de rutas de /api/v1/admin (HU-03.1)', () => {
       'GET /evaluaciones/tablas-conversion': ['admin'],
       'POST /evaluaciones/tablas-conversion': ['admin'],
       'GET /generador/lotes/:id/resultado': ['admin'],
+      'POST /generador/lotes/:id/faltantes': ['admin'],
       'GET /generador/uso': ['admin'],
       'GET /revision/mis-revisiones': ['docente'],
       'GET /revision/mis-revisiones/:id': ['docente'],

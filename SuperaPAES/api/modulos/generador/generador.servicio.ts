@@ -46,6 +46,7 @@ export function crearGeneradorServicio(
     reloj: dependencias.reloj,
     lotes,
     temario: dependencias.temario,
+    preguntas: dependencias.preguntas,
     administracion: dependencias.administracion,
     ia: dependencias.ia,
   });

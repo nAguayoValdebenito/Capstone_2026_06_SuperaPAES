@@ -14,6 +14,12 @@ export async function pedirLote(pedido: PedidoLote): Promise<Lote> {
   return data;
 }
 
+/** HU-17.4: un lote nuevo con exactamente lo que le faltó a un lote cerrado incompleto. */
+export async function pedirFaltantes(loteId: string): Promise<Lote> {
+  const { data } = await solicitarAdmin<Lote>(`${LOTES}/${loteId}/faltantes`, { method: 'POST' });
+  return data;
+}
+
 /** RNF-03: lo usado de los topes, para mostrarlo antes de pedir. */
 export async function obtenerUso(senal: AbortSignal): Promise<UsoIa> {
   return (await solicitarAdmin<UsoIa>('/generador/uso', { signal: senal })).data;

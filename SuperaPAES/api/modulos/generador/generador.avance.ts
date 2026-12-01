@@ -16,7 +16,12 @@ import {
   type CierreDeLote,
   type MotivosDelLote,
 } from './generador.motivos.js';
-import type { DependenciasProcesador, FallaDeLaIa, Turno } from './generador.procesador.tipos.js';
+import type {
+  DependenciasProcesador,
+  FallaDeLaIa,
+  ResultadoDeRespuesta,
+  Turno,
+} from './generador.procesador.tipos.js';
 import { aPropuestaGuardable } from './generador.propuesta.js';
 import { revisarPropuesta, type Problema } from './generador.revision.js';
 import { azarDe } from './generador.turno.js';
@@ -109,6 +114,7 @@ export function revisar(turno: Turno, ficha: Ficha, resultado: ResultadoGeneraci
   return revisarPropuesta(propuesta, {
     alternativas: prueba.opcionesMax,
     habilidad: ficha.habilidad.codigo,
+    dificultad: ficha.dificultad,
     habilidadesValidas: prueba.habilidades.map((h) => h.codigo),
     enunciadosExistentes: turno.existentes,
     numerica: esNumerica(prueba.codigo),
@@ -136,13 +142,16 @@ export function guardableDe(
   );
 }
 
-/** Guarda la pregunta válida con su avance; si no se pudo guardar, la llamada ya se pagó: se anota igual. */
+/**
+ * Guarda la pregunta válida con su avance; si no se pudo guardar, la llamada ya se pagó: se anota igual y el
+ * puesto se repone. Dice si la pregunta quedó guardada.
+ */
 async function guardarValida(
   d: DependenciasProcesador,
   turno: Turno,
   ficha: Ficha,
   resultado: ResultadoGeneracion,
-): Promise<void> {
+): Promise<ResultadoDeRespuesta> {
   const propuesta = resultado.preguntas[0]!;
   const consumo = consumoDe(resultado, turno.precios);
   const guardable = guardableDe(d, turno, propuesta);
@@ -157,6 +166,7 @@ async function guardarValida(
       },
     });
     turno.existentes.push(propuesta.enunciado);
+    return { valida: true };
   } catch (error) {
     registro.error('No se pudo guardar una pregunta de la IA', {
       loteId: turno.lote.id,
@@ -168,6 +178,7 @@ async function guardarValida(
       ...consumo,
       anotar: (m) => anotarFalla(m, 'ERROR_AL_GUARDAR', ficha),
     });
+    return { valida: false, motivo: 'ERROR_AL_GUARDAR' };
   }
 }
 
@@ -177,7 +188,7 @@ export async function registrarRespuesta(
   turno: Turno,
   ficha: Ficha,
   resultado: ResultadoGeneracion,
-): Promise<void> {
+): Promise<ResultadoDeRespuesta> {
   turno.fallasSeguidas = 0;
   const problemas = revisar(turno, ficha, resultado);
   if (problemas.length === 0) return guardarValida(d, turno, ficha, resultado);
@@ -188,4 +199,5 @@ export async function registrarRespuesta(
     ...consumo,
     anotar: (m) => anotarDescarte(m, problemas, ficha),
   });
+  return { valida: false, motivo: problemas[0]!.motivo };
 }

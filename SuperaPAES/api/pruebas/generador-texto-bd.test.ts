@@ -196,28 +196,31 @@ describe.skipIf(!urlBase)('lote con texto de lectura con PostgreSQL (HU-18)', ()
   });
 
   describe('revisión de las preguntas del texto', () => {
-    it('una pregunta descartada no se guarda y las demás conservan el orden dentro del texto', async () => {
+    it('una pregunta descartada no se guarda, su puesto se repone con la misma habilidad y el orden sigue', async () => {
       const id = await pedir(3);
       ia.encolar(undefined as never, conCambios({ habilidad: 'XX' }));
 
       await g.trabajador().procesarPendientes();
 
       const preguntas = await preguntasDelLote(id);
-      expect(preguntas.map((p) => p['orden_en_texto'])).toEqual([1, 2]);
+      expect(preguntas.map((p) => p['orden_en_texto'])).toEqual([1, 2, 3]);
+      // Localizar, Interpretar y Evaluar siguen cubiertas aunque una se haya repuesto (HU-18.2).
+      expect(new Set(preguntas.map((p) => p['habilidad'])).size).toBe(3);
       const fila = await g.filaDeLote(id);
-      expect(fila).toMatchObject({ estado: 'completado', validas: 2, descartadas: 1 });
+      expect(fila).toMatchObject({ estado: 'completado', validas: 3, descartadas: 1 });
       expect(fila['motivos_descarte']).toMatchObject({ porMotivo: { habilidad_invalida: 1 } });
     });
 
-    it('si ninguna pregunta es válida, el lote falla y no queda el texto guardado', async () => {
+    it('si ninguna pregunta es válida tras el tope de intentos, el lote falla y no queda el texto guardado', async () => {
       const id = await pedir(3);
       const mala = conCambios({ habilidad: 'XX' });
-      ia.encolar(undefined as never, mala, mala, mala);
+      ia.encolar(undefined as never, mala, mala, mala, mala, mala, mala);
 
       await g.trabajador().procesarPendientes();
 
       const fila = await g.filaDeLote(id);
-      expect(fila).toMatchObject({ estado: 'fallido', validas: 0, descartadas: 3 });
+      expect(fila).toMatchObject({ estado: 'fallido', validas: 0, descartadas: 6 });
+      expect(fila['motivos_descarte']).toMatchObject({ cierre: 'intentos_agotados' });
       expect(await textosDelLote(id)).toHaveLength(0);
       expect(await preguntasDelLote(id)).toHaveLength(0);
     });
