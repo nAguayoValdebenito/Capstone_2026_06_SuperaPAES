@@ -1,6 +1,6 @@
-// Un lote con texto (HU-18.1 y HU-18.2, CU-17), en grupos: Competencia Lectora lleva un solo texto con todas las
-// preguntas del lote; Historia divide el lote en textos de hasta max_preguntas_por_texto_hcs preguntas (un lote
-// de 10 queda en 4, 3 y 3), como los textos ya importados. En cada grupo se pide el texto (hasta 3 intentos, cada
+// Un lote con texto (HU-18.1 y HU-18.2, CU-17), en grupos: el lote se divide en textos de hasta
+// max_preguntas_por_texto_cl preguntas en Competencia Lectora (10) y max_preguntas_por_texto_hcs en Historia (4;
+// un lote de 10 queda en 4, 3 y 3), como los textos reales de cada prueba. En cada grupo se pide el texto (hasta 3 intentos, cada
 // uno revisado) y después una pregunta por ficha apoyada en él. El texto y sus preguntas se guardan juntos al
 // cerrar el grupo, en una sola transacción: si el proceso muere antes, no queda un texto huérfano ni preguntas
 // sueltas, y solo se pierde el grupo en curso. Lo que sí se anota al instante es el gasto de cada llamada,
@@ -32,13 +32,13 @@ import type {
   Turno,
 } from './generador.procesador.tipos.js';
 import { recorrerFichas, type Registrador } from './generador.tandas.js';
-import { limitesDeTexto, revisarTexto, textoPorGrupos, tipoDeTextoDe } from './generador.texto.js';
+import { esFuente, limitesDeTexto, revisarTexto, tipoDeTextoDe } from './generador.texto.js';
 import { fichasQueFaltan, motivoParaParar, pedirTexto } from './generador.turno.js';
 
 /** Intentos para conseguir un texto que pase la revisión antes de rendirse con el grupo. */
 export const INTENTOS_DE_TEXTO = 3;
-/** Preguntas por texto de Historia si el parámetro max_preguntas_por_texto_hcs falta o no es válido. */
-export const PREGUNTAS_POR_TEXTO_POR_DEFECTO = 4;
+/** Preguntas por texto si el parámetro de la prueba falta o no es válido: 10 en Lectora y 4 en Historia. */
+export const PREGUNTAS_POR_TEXTO_POR_DEFECTO = { lectura: 10, fuente: 4 } as const;
 
 /** Lo que el grupo lleva en memoria hasta guardarlo junto al cerrarlo; los motivos son los de todo el lote. */
 interface Acumulado {
@@ -196,14 +196,16 @@ async function guardarGrupo(
   }
 }
 
-/** Preguntas por texto: todas en Competencia Lectora; en Historia, max_preguntas_por_texto_hcs. */
+/** Preguntas por texto: max_preguntas_por_texto_cl en Competencia Lectora y max_preguntas_por_texto_hcs en Historia. */
 async function preguntasPorTexto(d: DependenciasProcesador, turno: Turno): Promise<number> {
-  if (!textoPorGrupos(turno.contenido.prueba.codigo)) return Number.POSITIVE_INFINITY;
+  const fuente = esFuente(turno.contenido.prueba.codigo);
+  const porDefecto = PREGUNTAS_POR_TEXTO_POR_DEFECTO[fuente ? 'fuente' : 'lectura'];
   try {
-    const valor = await d.administracion.obtenerParametroEntero('max_preguntas_por_texto_hcs');
-    return valor >= 1 ? valor : PREGUNTAS_POR_TEXTO_POR_DEFECTO;
+    const clave = fuente ? 'max_preguntas_por_texto_hcs' : 'max_preguntas_por_texto_cl';
+    const valor = await d.administracion.obtenerParametroEntero(clave);
+    return valor >= 1 ? valor : porDefecto;
   } catch {
-    return PREGUNTAS_POR_TEXTO_POR_DEFECTO;
+    return porDefecto;
   }
 }
 
@@ -214,9 +216,8 @@ export function tamanoDelGrupo(faltan: number, porTexto: number): number {
 }
 
 /**
- * Un grupo: su texto y sus preguntas. En Historia, si el texto no pasa la revisión, sus puestos cuentan como
- * descartados y el lote sigue con otro grupo y otro texto mientras queden intentos; en Competencia Lectora el
- * lote no puede seguir sin su único texto.
+ * Un grupo: su texto y sus preguntas. Si el texto no pasa la revisión 3 veces, los puestos del grupo cuentan como
+ * descartados y el lote sigue con otro grupo y otro texto mientras queden intentos.
  */
 async function trabajarGrupo(
   d: DependenciasProcesador,
@@ -229,7 +230,7 @@ async function trabajarGrupo(
     turno.texto = texto;
     return recorrerFichas(d, turno, registradorAcumulado(d, turno, acum), grupo);
   }
-  if (texto !== 'texto_invalido' || !textoPorGrupos(turno.contenido.prueba.codigo)) return texto;
+  if (texto !== 'texto_invalido') return texto;
   acum.descartadas += grupo.length;
   turno.intentosHechos += grupo.length;
   return 'completo';

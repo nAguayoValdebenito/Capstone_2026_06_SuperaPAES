@@ -18,7 +18,7 @@ import { leerPrecios } from './generador.costo.js';
 import { DIFICULTADES, repartirDificultades, type Cuotas } from './generador.fichas.js';
 import { VERSION_INSTRUCCIONES } from './generador.instrucciones.js';
 import { leerFactorDeIntentos, topeDeIntentos } from './generador.intentos.js';
-import { textoPorGrupos } from './generador.texto.js';
+import { esFuente } from './generador.texto.js';
 import type { FilaLote, LotesRepositorio } from './generador.lotes.repositorio.js';
 import type { DatosNuevoLote, DatosNuevoLoteHttp, LoteDto } from './generador.tipos.js';
 
@@ -107,14 +107,14 @@ function validarPedido(
 }
 
 /**
- * HU-18: el lote lleva texto si la prueba lo exige. En Competencia Lectora el único texto del lote necesita
- * preguntas para las tres habilidades; en Historia cada texto lleva las que quepan, sin mínimo.
+ * HU-18: el lote lleva texto si la prueba lo exige. En Competencia Lectora cada texto necesita preguntas para las
+ * tres habilidades (el reparto en textos de hasta 10 deja al menos 3 en cada uno); en Historia, sin mínimo.
  */
 function validarTexto(datos: DatosNuevoLoteHttp, contenido: ContenidoParaGenerar): boolean {
   const conTexto = contenido.prueba.requiereTexto;
   if (
     conTexto &&
-    !textoPorGrupos(contenido.prueba.codigo) &&
+    !esFuente(contenido.prueba.codigo) &&
     datos.cantidad < MINIMO_PREGUNTAS_CON_TEXTO
   ) {
     throw errorDeCampo(
