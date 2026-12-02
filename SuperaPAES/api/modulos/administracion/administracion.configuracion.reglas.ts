@@ -76,6 +76,11 @@ const EDITABLES: Record<string, Omit<ReglaConfiguracion, 'editable' | 'tipo'>> =
     unidad: 'intentos por pregunta',
     regla: 'CU-17',
   },
+  max_preguntas_por_texto_cl: {
+    nombre: 'Preguntas por texto de Competencia Lectora',
+    unidad: 'preguntas',
+    regla: 'HU-18',
+  },
   max_preguntas_por_texto_hcs: {
     nombre: 'Preguntas por texto de Historia',
     unidad: 'preguntas',
@@ -144,10 +149,12 @@ function validarTipo(regla: ReglaConfiguracion, valor: unknown): asserts valor i
     valorInvalido('Escribe un número entero.');
 }
 
-function validarCapacidadDocente(clave: string, valor: number): void {
+/** Máximos con respaldo: la capacidad docente (RN-39) y el lote, que la base limita a 100 preguntas. */
+function validarMaximo(clave: string, valor: number): void {
   const maximos: Record<string, number> = {
     max_pendientes_docente: 20,
     max_revisiones_diarias_docente: 50,
+    max_preguntas_lote: 100,
   };
   const maximo = maximos[clave];
   if (maximo !== undefined && (valor < 1 || valor > maximo))
@@ -163,7 +170,7 @@ const MINIMOS: Record<string, { minimo: number; mensaje: string }> = {
 };
 
 function validarLimite(clave: string, regla: ReglaConfiguracion, valor: number): void {
-  validarCapacidadDocente(clave, valor);
+  validarMaximo(clave, valor);
   const minimo = MINIMOS[clave];
   if (clave === 'umbral_eje_debil') {
     if (valor < 0 || valor > 100) valorInvalido('El porcentaje debe estar entre 0 y 100.');

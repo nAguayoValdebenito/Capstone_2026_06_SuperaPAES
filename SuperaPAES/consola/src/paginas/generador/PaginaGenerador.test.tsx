@@ -17,12 +17,9 @@ const lote: Lote = {
   cantidad: 5,
   conTexto: false,
   validas: 3,
-  descartadas: 2,
-  procesadas: 5,
   cuotas: { facil: 1, media: 3, dificil: 1 },
-  topeIntentos: 10,
   modelo: 'modelo-de-prueba',
-  motivos: { porMotivo: { enunciado_duplicado: 2 } },
+  motivos: null,
   creadoEn: '2026-11-04T12:00:00.000Z',
 };
 
@@ -37,7 +34,7 @@ function estado(lotes: Lote[]): ReturnType<typeof useGenerador> {
       datos: { lotes, paginacion: { pagina: 1, porPagina: 20, total: lotes.length } },
     },
     lote: lotes[0] ?? null,
-    uso: { hoy: { usadas: 40, maximo: 100 }, mes: { gastadoUsd: 3.2, maximoUsd: 10 } },
+    maximo: 50,
     resultado: {
       tipo: 'lista',
       datos: {
@@ -49,9 +46,6 @@ function estado(lotes: Lote[]): ReturnType<typeof useGenerador> {
             dificultadSugerida: 'Media',
             estado: 'Borrador',
           },
-        ],
-        descartes: [
-          { orden: 2, habilidad: 'Evaluar', dificultad: 'dificil', motivo: 'sin_tildes' },
         ],
         cuotas: { facil: 1, media: 3, dificil: 1 },
         validasPorDificultad: { facil: 1, media: 2, dificil: 0 },
@@ -99,26 +93,23 @@ describe('Generador C05', () => {
     expect(useTextosGenerados).not.toHaveBeenCalled();
   });
 
-  it('muestra el formulario, el resultado con sus motivos y el enlace al banco', () => {
-    const html = dibujar();
+  it('muestra el formulario, el resultado con las preguntas completadas y el enlace al banco', () => {
+    const html = dibujar().replace(/<!-- -->/gu, '');
     for (const texto of [
       'Nuevo lote',
       'Generar lote',
+      'Cantidad (hasta 50)',
+      'max="50"',
       'Ecuaciones',
       'Completado',
-      'El enunciado ya estaba en el banco o en el lote',
       'Ver en el banco de preguntas',
       'Lotes anteriores',
-      'Hoy: 40 de 100 intentos',
-      'Válidas 3 de 5 · Intentos 5 de 10',
-      'Mes: US$ 3,20 de 10',
+      'Preguntas completadas: 3 de 5',
+      'Completadas',
       'Selección múltiple',
       '¿Qué dice?',
       'Borrador creado',
-      'Intentos descartados y repuestos: 1',
-      'Intento 2',
       'Difícil',
-      'El texto venía sin tildes',
     ]) {
       expect(html).toContain(texto);
     }
@@ -139,19 +130,34 @@ describe('Generador C05', () => {
   it('HU-17.4: un lote incompleto ofrece generar las que faltan; uno completo no', () => {
     expect(dibujar()).toContain('Generar las que faltan');
 
-    const completo: Lote = { ...lote, validas: 5, descartadas: 0 };
+    const completo: Lote = { ...lote, validas: 5 };
     vi.mocked(useGenerador).mockReturnValue(estado([completo]));
     expect(dibujar()).not.toContain('Generar las que faltan');
   });
 
-  it('explica el cierre con las válidas al agotarse los intentos', () => {
+  it('no muestra los topes de uso, los intentos ni los descartes (quedan en la base)', () => {
     const agotado: Lote = { ...lote, motivos: { cierre: 'intentos_agotados' } };
     vi.mocked(useGenerador).mockReturnValue(estado([agotado]));
-    expect(dibujar()).toContain('El lote cerró con las válidas porque se agotaron los intentos.');
+
+    const html = dibujar();
+
+    expect(html).toContain('El lote cerró con las preguntas completadas.');
+    for (const oculto of [/Hoy:/u, /Mes:/u, /US\$/u, /ntento/u, /[Dd]escart/u, /[Vv]álida/u]) {
+      expect(html).not.toMatch(oculto);
+    }
+  });
+
+  it('sin el máximo de C09 pide la cantidad sin tope en el formulario', () => {
+    vi.mocked(useGenerador).mockReturnValue({ ...estado([lote]), maximo: null });
+
+    const html = dibujar();
+
+    expect(html).toContain('Cantidad<');
+    expect(html).not.toContain('Cantidad (hasta');
   });
 
   it('muestra el avance mientras el lote está en proceso', () => {
-    const enProceso: Lote = { ...lote, estado: 'pendiente', procesadas: 2, descartadas: 0 };
+    const enProceso: Lote = { ...lote, estado: 'pendiente', validas: 2 };
     vi.mocked(useGenerador).mockReturnValue(estado([enProceso]));
 
     const html = dibujar();
@@ -166,7 +172,7 @@ describe('Generador C05', () => {
       ...lote,
       estado: 'fallido',
       validas: 0,
-      motivos: { cierre: 'ia_no_disponible', fallas: { IA_NO_DISPONIBLE: 3 } },
+      motivos: { cierre: 'ia_no_disponible' },
     };
     vi.mocked(useGenerador).mockReturnValue(estado([fallido]));
 

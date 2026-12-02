@@ -2,51 +2,35 @@
 import { SegunCarga } from '../../componentes/SegunCarga';
 import { useGenerador } from '../../estado/generador';
 import { useMezclaPedida } from '../../estado/mezcla-pedida';
-import type { UsoIa } from '../../tipos/generador';
-import { textosDeUso } from '../../utilidades/generador';
 import { DetalleLote } from './DetalleLote';
 import { FormularioLote } from './FormularioLote';
 import { TablaLotes } from './TablaLotes';
 import { TextosDelLote } from './TextosDelLote';
 import './generador.css';
 
-function TopesDeLaIa({ uso }: { uso: UsoIa }) {
-  const { hoy, mes } = textosDeUso(uso);
-  return (
-    <ul className="generador__topes" aria-label="Uso de los topes de la IA">
-      <li>{hoy}</li>
-      <li>{mes}</li>
-    </ul>
-  );
-}
-
-function Encabezado({ uso }: { uso: UsoIa | null }) {
-  return (
-    <div className="generador__encabezado">
-      <p className="pagina__aviso">
-        Pide un lote de preguntas de un contenido. Las válidas quedan como borrador con dificultad
-        sugerida.
-      </p>
-      {uso && <TopesDeLaIa uso={uso} />}
-    </div>
-  );
-}
+const Aviso = () => (
+  <p className="pagina__aviso generador__aviso">
+    Pide un lote de preguntas de un contenido. Las preguntas completadas quedan como borrador con
+    dificultad sugerida.
+  </p>
+);
 
 export function PaginaGenerador() {
   const estado = useGenerador();
-  const { temario, lotes, lote, uso, resultado } = estado;
+  const { temario, lotes, lote, maximo, resultado } = estado;
   const { elegir, irAPagina, pedir, pedirLoQueFalta, enviando, error } = estado;
   const mezcla = useMezclaPedida();
   return (
     <section className="pagina pagina--ancha generador">
       <h1>Generador IA</h1>
-      <Encabezado uso={uso} />
+      <Aviso />
       <SegunCarga carga={temario} cargando="Cargando el temario…">
         {({ pruebas }) => (
           <>
             <div className="generador__columnas">
               <FormularioLote
                 pruebas={pruebas}
+                maximo={maximo}
                 enviando={enviando}
                 error={error}
                 mezcla={mezcla}

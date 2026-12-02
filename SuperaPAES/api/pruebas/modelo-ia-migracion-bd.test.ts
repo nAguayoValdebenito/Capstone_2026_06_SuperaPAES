@@ -69,7 +69,8 @@ describe.skipIf(!urlBase)('migración del modelo de IA con PostgreSQL', () => {
     const antes = await configuracion();
     expect(await modelo()).toMatchObject({
       valor: 'deepseek-flash',
-      descripcion: 'Modelo de IA usado para generar preguntas.',
+      // La migración 019 aclara que solo aplica con DeepSeek como proveedor principal.
+      descripcion: expect.stringContaining('cuando DeepSeek es el proveedor principal') as string,
       actualizado_por: null,
     });
     await ejecutarSemillas(base.bd, path.join(directorio, 'semillas'));

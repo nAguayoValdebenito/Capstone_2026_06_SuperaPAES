@@ -3,15 +3,15 @@ import type { Paginacion } from './index';
 
 export type EstadoLote = 'pendiente' | 'completado' | 'fallido';
 
-/** Resumen de lo descartado. Los códigos y su texto están en utilidades/generador.ts. */
+/**
+ * La razón del cierre del lote; su texto está en utilidades/generador.ts. La API entrega además el detalle de los
+ * descartes, que queda en la base para el equipo y C05 no muestra.
+ */
 export interface MotivosLote {
-  porMotivo?: Record<string, number>;
-  fallas?: Record<string, number>;
-  textos?: Record<string, number>;
   cierre?: string;
 }
 
-/** Preguntas por dificultad (RN-09): las cuotas del lote o las válidas que ya guardó. */
+/** Preguntas por dificultad (RN-09): las cuotas del lote o las completadas que ya guardó. */
 export interface PorDificultad {
   facil: number;
   media: number;
@@ -24,22 +24,13 @@ export interface Lote {
   contenidoId: number;
   cantidad: number;
   conTexto: boolean;
+  /** Las preguntas completadas: pasaron el filtro y quedaron guardadas como borrador. */
   validas: number;
-  descartadas: number;
-  /** Intentos hechos: válidas más descartadas. El lote repone cada descarte hasta topeIntentos. */
-  procesadas: number;
-  /** Las preguntas válidas que debe entregar por dificultad, fijadas al pedirlo. */
+  /** Las preguntas que debe entregar por dificultad, fijadas al pedirlo. */
   cuotas: PorDificultad;
-  topeIntentos: number;
   modelo: string;
   motivos: MotivosLote | null;
   creadoEn: string;
-}
-
-/** Lo usado de los topes de la IA (RNF-03). */
-export interface UsoIa {
-  hoy: { usadas: number; maximo: number };
-  mes: { gastadoUsd: number; maximoUsd: number };
 }
 
 export interface PreguntaDeLote {
@@ -50,17 +41,9 @@ export interface PreguntaDeLote {
   estado: string;
 }
 
-export interface DescarteDeLote {
-  orden: number;
-  habilidad: string;
-  dificultad: string;
-  motivo: string;
-}
-
-/** Las preguntas guardadas del lote y cada descarte (HU-17.3). */
+/** Las preguntas guardadas del lote (HU-17.3). Los descartes que también entrega la API no se muestran. */
 export interface ResultadoLote {
   preguntas: PreguntaDeLote[];
-  descartes: DescarteDeLote[];
   cuotas: PorDificultad;
   validasPorDificultad: PorDificultad;
 }

@@ -1,54 +1,24 @@
-// El resultado de un lote cerrado de C05: las válidas por dificultad frente a sus cuotas (RN-09), una fila por
-// pregunta válida, que abre su borrador, y aparte el detalle de los intentos descartados, sin su enunciado,
-// porque el servidor no guarda el texto del modelo (HU-16.5). El texto de lectura se ve en TextosDelLote.
+// El resultado de un lote cerrado de C05: las preguntas completadas por dificultad frente a sus cuotas (RN-09) y
+// una fila por pregunta completada, que abre su borrador. Los descartes quedan en la base y no se muestran. El
+// texto de lectura se ve en TextosDelLote.
 import { Link } from 'react-router';
 import { EncabezadoTabla } from '../../componentes/EncabezadoTabla';
 import type { ResultadoLote } from '../../tipos/generador';
-import {
-  avancePorDificultad,
-  filasDeDescartes,
-  filasDelResultado,
-} from '../../utilidades/generador';
+import { avancePorDificultad, filasDelResultado } from '../../utilidades/generador';
 import { TextoConFormulas } from '../pregunta/TextoConFormulas';
 
 const COLUMNAS = ['Pregunta', 'Habilidad', 'Dificultad sugerida', 'Resultado'];
-const COLUMNAS_DESCARTES = ['Intento', 'Habilidad', 'Dificultad pedida', 'Motivo'];
 
 function PorDificultad({ resultado }: { resultado: ResultadoLote }) {
   const avance = avancePorDificultad(resultado.cuotas, resultado.validasPorDificultad);
   return (
-    <ul className="generador__cuotas" aria-label="Válidas por dificultad">
+    <ul className="generador__cuotas" aria-label="Preguntas completadas por dificultad">
       {avance.map(({ dificultad, validas, cuota }) => (
         <li key={dificultad}>
           {dificultad}: <strong>{validas}</strong> de {cuota}
         </li>
       ))}
     </ul>
-  );
-}
-
-function Descartes({ resultado }: { resultado: ResultadoLote }) {
-  const filas = filasDeDescartes(resultado);
-  if (filas.length === 0) return null;
-  return (
-    <details className="generador__descartes">
-      <summary>{`Intentos descartados y repuestos: ${String(filas.length)}`}</summary>
-      <div className="tabla-desplazable">
-        <table className="tabla">
-          <EncabezadoTabla columnas={COLUMNAS_DESCARTES} />
-          <tbody>
-            {filas.map((fila) => (
-              <tr key={fila.clave}>
-                <td>{fila.intento}</td>
-                <td>{fila.habilidad}</td>
-                <td>{fila.dificultad}</td>
-                <td>{fila.motivo}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </details>
   );
 }
 
@@ -80,7 +50,6 @@ export function ResultadoDelLote({ resultado }: { resultado: ResultadoLote }) {
           </table>
         </div>
       )}
-      <Descartes resultado={resultado} />
     </>
   );
 }

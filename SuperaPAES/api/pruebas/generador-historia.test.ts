@@ -9,7 +9,7 @@ import {
   limitesDeTexto,
   revisarTexto,
   temaDeTexto,
-  textoPorGrupos,
+  esFuente,
 } from '../modulos/generador/generador.texto.js';
 
 const fuente = (largo: number) => ({
@@ -33,9 +33,9 @@ describe('textos de Historia', () => {
     expect(tamanoDelGrupo(7, Number.POSITIVE_INFINITY)).toBe(7);
   });
 
-  it('solo Competencia Lectora lleva un texto por lote; Historia va por grupos', () => {
-    expect(textoPorGrupos('CL')).toBe(false);
-    expect(textoPorGrupos('HCS')).toBe(true);
+  it('Competencia Lectora usa textos de lectura; Historia, fuentes breves', () => {
+    expect(esFuente('CL')).toBe(false);
+    expect(esFuente('HCS')).toBe(true);
     expect(limitesDeTexto('CL')).toBe(LIMITES_TEXTO);
     expect(limitesDeTexto('HCS')).toBe(LIMITES_FUENTE);
   });

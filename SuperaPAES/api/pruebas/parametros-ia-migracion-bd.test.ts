@@ -14,7 +14,8 @@ const ESPERADOS: Record<string, number> = {
   precio_salida_ia_deepseek: 1.2,
   precio_entrada_ia_gemini: 0.54,
   precio_salida_ia_gemini: 4.5,
-  concurrencia_ia: 1,
+  // La migración 019 la sube de 1 a 3 para que un lote de 50 quepa en el turno del worker.
+  concurrencia_ia: 3,
 };
 
 describe('migración de los parámetros de IA sin base', () => {

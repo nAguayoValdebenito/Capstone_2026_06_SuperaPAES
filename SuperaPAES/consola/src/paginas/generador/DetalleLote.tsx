@@ -8,41 +8,21 @@ import type { Lote, ResultadoLote } from '../../tipos/generador';
 import {
   enlaceAlBanco,
   ESTADOS_LOTE,
-  faltaDetalle,
   loteIncompleto,
-  motivosLegibles,
   notaDeCierre,
   textoDeAvance,
   ubicarContenido,
 } from '../../utilidades/generador';
 import { ResultadoDelLote } from './ResultadoDelLote';
 
-/** Los motivos agrupados: los lotes antiguos no tienen el detalle, y un texto rechazado no es una fila. */
-function Motivos({ lote }: { lote: Lote }) {
-  const motivos = motivosLegibles(lote);
-  if (motivos.length === 0) return null;
-  return (
-    <>
-      <h3>Motivos de descarte</h3>
-      <ul className="generador__motivos">
-        {motivos.map(({ texto, cantidad }) => (
-          <li key={texto}>
-            {texto}: <strong>{cantidad}</strong>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
 function Avance({ lote }: { lote: Lote }) {
   return (
     <>
       <p>
-        Cada pregunta descartada se repone con otra de la misma dificultad. Puedes salir de esta
-        página: el lote sigue en proceso.
+        El lote sigue hasta completar las preguntas pedidas. Puedes salir de esta página: el lote
+        sigue en proceso.
       </p>
-      <progress value={lote.validas} max={lote.cantidad} aria-label="Avance del lote" />
+      <progress value={lote.validas} max={lote.cantidad} aria-label="Preguntas completadas" />
     </>
   );
 }
@@ -51,17 +31,12 @@ function Resultado({ lote, carga }: { lote: Lote; carga: Carga<ResultadoLote> })
   if (lote.estado === 'pendiente') return <Avance lote={lote} />;
   return (
     <SegunCarga carga={carga} cargando="Cargando el resultado…">
-      {(resultado) => (
-        <>
-          <ResultadoDelLote resultado={resultado} />
-          {faltaDetalle(lote, resultado) && <Motivos lote={lote} />}
-        </>
-      )}
+      {(resultado) => <ResultadoDelLote resultado={resultado} />}
     </SegunCarga>
   );
 }
 
-/** HU-17.4: el lote cerró con menos válidas que las pedidas; se puede pedir lo que faltó en un lote nuevo. */
+/** HU-17.4: el lote cerró con menos preguntas que las pedidas; se puede pedir lo que faltó en un lote nuevo. */
 function Incompleto({
   lote,
   enviando,
@@ -75,7 +50,7 @@ function Incompleto({
   return (
     <div className="generador__incompleto">
       <p>
-        El lote entregó {lote.validas} de {lote.cantidad} preguntas. Faltan {faltan}, con la
+        El lote completó {lote.validas} de {lote.cantidad} preguntas. Faltan {faltan}, con la
         dificultad que les correspondía.
       </p>
       <button

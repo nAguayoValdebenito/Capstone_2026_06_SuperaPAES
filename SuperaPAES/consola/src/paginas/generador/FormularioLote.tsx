@@ -5,12 +5,7 @@ import { Alerta } from '../../componentes/Alerta';
 import { Selector } from '../../componentes/Selector';
 import type { PruebaTemario } from '../../tipos';
 import type { PedidoLote } from '../../tipos/generador';
-import {
-  avisoDeTexto,
-  CANTIDAD_MAXIMA,
-  errorDelPedido,
-  type CamposLote,
-} from '../../utilidades/generador';
+import { avisoDeTexto, errorDelPedido, type CamposLote } from '../../utilidades/generador';
 import { deTemario, numero } from '../../utilidades/opciones';
 
 const INICIO: CamposLote = { cantidad: '5' };
@@ -22,6 +17,9 @@ interface PropiedadesCampos {
   alCambiar: (campos: CamposLote) => void;
   pruebas: readonly PruebaTemario[];
 }
+
+/** El máximo de preguntas por lote vigente en C09; null si todavía no se conoce. */
+type Maximo = number | null;
 
 function CamposTemario({ campos, alCambiar, pruebas }: PropiedadesCampos) {
   const prueba = pruebas.find(({ id }) => id === campos.pruebaId);
@@ -58,7 +56,12 @@ function CamposTemario({ campos, alCambiar, pruebas }: PropiedadesCampos) {
   );
 }
 
-function CamposCantidad({ campos, alCambiar, pruebas }: PropiedadesCampos) {
+function CamposCantidad({
+  campos,
+  alCambiar,
+  pruebas,
+  maximo,
+}: PropiedadesCampos & { maximo: Maximo }) {
   const aviso = avisoDeTexto(pruebas.find(({ id }) => id === campos.pruebaId));
   return (
     <>
@@ -71,11 +74,11 @@ function CamposCantidad({ campos, alCambiar, pruebas }: PropiedadesCampos) {
         alCambiar={() => undefined}
       />
       <label className="campo">
-        Cantidad (hasta {CANTIDAD_MAXIMA})
+        {maximo === null ? 'Cantidad' : `Cantidad (hasta ${String(maximo)})`}
         <input
           type="number"
           min={1}
-          max={CANTIDAD_MAXIMA}
+          max={maximo ?? undefined}
           value={campos.cantidad}
           onChange={(evento) => alCambiar({ ...campos, cantidad: evento.target.value })}
         />
@@ -87,12 +90,14 @@ function CamposCantidad({ campos, alCambiar, pruebas }: PropiedadesCampos) {
 
 export function FormularioLote({
   pruebas,
+  maximo,
   enviando,
   error,
   mezcla,
   alPedir,
 }: {
   pruebas: readonly PruebaTemario[];
+  maximo: Maximo;
   enviando: boolean;
   error: string | null;
   /** La mezcla de dificultad vigente (C09), si ya se consultó. */
@@ -108,6 +113,7 @@ export function FormularioLote({
     const encontrado = errorDelPedido(
       campos,
       pruebas.find(({ id }) => id === campos.pruebaId),
+      maximo,
     );
     setProblema(encontrado);
     if (encontrado !== null || campos.contenidoId === undefined) return;
@@ -118,7 +124,7 @@ export function FormularioLote({
     <form className="panel panel--ancho" onSubmit={enviar} noValidate>
       <h2>Nuevo lote</h2>
       <CamposTemario campos={campos} alCambiar={setCampos} pruebas={pruebas} />
-      <CamposCantidad campos={campos} alCambiar={setCampos} pruebas={pruebas} />
+      <CamposCantidad campos={campos} alCambiar={setCampos} pruebas={pruebas} maximo={maximo} />
       <p className="campo__ayuda">
         Se envían los descriptores del contenido y ejemplos aprobados
         {mezcla ? `, y se pide la mezcla ${mezcla}.` : '.'}

@@ -109,6 +109,21 @@ describe.skipIf(!urlBase)('lote con texto de lectura con PostgreSQL (HU-18)', ()
     expect([...habilidades].sort()).toEqual(['EVA', 'INT', 'LOC']);
   });
 
+  it('un lote grande se divide en textos de hasta 10 preguntas, cada uno con las tres habilidades', async () => {
+    await g.parametro('max_preguntas_lote', 50);
+    const id = await pedir(12);
+
+    await g.trabajador().procesarPendientes();
+
+    expect(ia.llamadas.filter(esTexto)).toHaveLength(2);
+    const preguntas = await preguntasDelLote(id);
+    const porTexto = Map.groupBy(preguntas, (p) => p['texto_id']);
+    expect([...porTexto.values()].map((grupo) => grupo.length)).toEqual([6, 6]);
+    for (const grupo of porTexto.values()) {
+      expect(new Set(grupo.map((p) => p['habilidad']))).toEqual(new Set(['EVA', 'INT', 'LOC']));
+    }
+  });
+
   it('suma al lote los tokens y el costo del texto además de los de las preguntas', async () => {
     const id = await pedir(3);
 
@@ -161,20 +176,21 @@ describe.skipIf(!urlBase)('lote con texto de lectura con PostgreSQL (HU-18)', ()
       expect(fila['motivos_descarte']).toMatchObject({ textos: { texto_corto: 1 } });
     });
 
-    it('si los 3 intentos del texto fallan, el lote queda fallido sin pedir ninguna pregunta', async () => {
+    it('si ningún texto pasa la revisión, repone el grupo con otro texto hasta agotar los intentos y queda fallido', async () => {
       const id = await pedir(3);
       const mal = textoCon({ contenido: 'Muy corto.' });
-      ia.encolar(mal, mal, mal);
+      ia.encolar(mal, mal, mal, mal, mal, mal);
 
       await g.trabajador().procesarPendientes();
 
-      expect(ia.llamadas).toHaveLength(3);
+      // Tope de 3: max(3 x 2, 3 + 3) = 6. Cada grupo fallido descarta sus 3 puestos.
+      expect(ia.llamadas).toHaveLength(6);
       expect(ia.llamadas.every(esTexto)).toBe(true);
       const fila = await g.filaDeLote(id);
-      expect(fila).toMatchObject({ estado: 'fallido', validas: 0, descartadas: 0 });
+      expect(fila).toMatchObject({ estado: 'fallido', validas: 0, descartadas: 6 });
       expect(fila['motivos_descarte']).toMatchObject({
-        textos: { texto_corto: 3 },
-        cierre: 'texto_invalido',
+        textos: { texto_corto: 6 },
+        cierre: 'intentos_agotados',
       });
       expect(await textosDelLote(id)).toHaveLength(0);
     });
