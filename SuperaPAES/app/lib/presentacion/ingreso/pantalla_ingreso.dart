@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -39,6 +38,10 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso>
   final _formulario = GlobalKey<FormState>();
   final _correo = TextEditingController();
   final _contrasena = TextEditingController();
+
+  /// Los botones de demostración: los de la base local en depuración, los del
+  /// APK de la presentación (`config/demo.json`) o ninguno.
+  final List<AccesoDemo> _accesosDemo = accesosDemo;
 
   late final AnimationController _confirmacion = AnimationController(
     vsync: this,
@@ -93,11 +96,11 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso>
     });
   }
 
-  /// Solo en desarrollo: llena el formulario con la cuenta y entra.
+  /// Llena el formulario con la cuenta de demostración y entra.
   void _entrarCon(AccesoDemo acceso) {
     if (_enviando) return;
     _correo.text = acceso.correo;
-    _contrasena.text = claveDemo;
+    _contrasena.text = acceso.clave;
     unawaited(_ingresar());
   }
 
@@ -223,8 +226,11 @@ class _PantallaIngresoState extends ConsumerState<PantallaIngreso>
                   error: _errorGeneral,
                   intentosFallidos: _intentosFallidos,
                 ),
-                if (kDebugMode)
-                  AccesosDemo(onElegir: _enviando ? null : _entrarCon),
+                if (_accesosDemo.isNotEmpty)
+                  AccesosDemo(
+                    accesos: _accesosDemo,
+                    onElegir: _enviando ? null : _entrarCon,
+                  ),
               ],
             ),
           ),

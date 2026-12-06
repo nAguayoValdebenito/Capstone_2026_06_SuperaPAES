@@ -560,7 +560,7 @@ void main() {
 
         final ingreso = repositorio.ingresos.single;
         expect(ingreso.correo, 'demo@ejemplo.cl');
-        expect(ingreso.contrasena, claveDemo);
+        expect(ingreso.contrasena, claveDemoLocal);
         expect(rutaActual(contenedor), Rutas.inicio);
       },
     );

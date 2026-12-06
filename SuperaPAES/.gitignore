@@ -62,6 +62,8 @@ Pods/
 
 # ── App Flutter: configuración local y generados ──
 app/config/desarrollo.json
+# Cuentas de la demostración con sus contraseñas: nunca a GitHub (ver app/config/demo.example.json).
+app/config/demo.json
 app/.dart_tool/
 app/build/
 app/.flutter-plugins
