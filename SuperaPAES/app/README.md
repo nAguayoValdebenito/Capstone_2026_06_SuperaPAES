@@ -38,6 +38,21 @@ flutter test
 En depuración, Android permite HTTP sin cifrar (`android/app/src/debug/AndroidManifest.xml`) para
 llegar a la API local; las versiones de prueba cerrada y producción usan HTTPS.
 
+## APK de la presentación
+
+En depuración, el ingreso muestra botones para entrar con un toque a las cuentas de la base local de
+demostración. La versión de publicación no los lleva. Para la presentación, con las cuentas de la versión publicada:
+
+1. Copia `config/demo.example.json` como `config/demo.json` (está en `.gitignore`: nunca se sube) y
+   completa el correo y la contraseña de cada cuenta de estudiante creada en la versión publicada.
+   Una cuenta sin su contraseña no muestra su botón.
+2. Compila: `flutter build apk --release -PpermitirFirmaDebug=true --dart-define-from-file=config/demo.json`
+   (con `android/key.properties`, sin `-PpermitirFirmaDebug=true`).
+
+Ese APK lleva las contraseñas adentro: se instala solo en el teléfono de la presentación y no se
+comparte. La consola no tiene botones en la versión publicada; en el computador de la presentación,
+las cuentas del equipo se guardan en el navegador.
+
 ## Estructura de `lib/`
 
 - `nucleo/`: configuración, tema, cliente HTTP (dio), lectura del formato `{ data, error, meta }`,
